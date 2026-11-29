@@ -3,13 +3,13 @@
 import type { JSX, ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  Activity, Ambulance, ArrowRight, ChevronRight, Hospital, IdCard, UserPlus, UsersRound,
+  Activity, Ambulance, ArrowRight, ChevronRight, Hospital, IdCard, KeyRound, UserPlus, UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import { HealthTab } from '@/components/admin/HealthSections';
 import { DashboardBanners } from '@/components/dashboard/DashboardBanners';
-import { useAdminUsers } from '@/features/admin/hooks';
+import { useAdminUsers, usePasswordResetRequestCount } from '@/features/admin/hooks';
 import { useIdReviews } from '@/features/identity-verification/hooks';
 import { useResources } from '@/features/resources/hooks';
 import { useHospitals } from '@/features/hospitals/hooks';
@@ -30,9 +30,11 @@ export function AdminDashboard(): JSX.Element {
   const idQuery = useIdReviews({ status: 'PENDING_REVIEW', page: 1, perPage: 1 });
   const unitsQuery = useResources();
   const hospitalsQuery = useHospitals();
+  const resetQuery = usePasswordResetRequestCount();
 
   const newest = usersQuery.data?.data ?? [];
   const pendingIds = idQuery.data?.meta.total ?? 0;
+  const pendingResets = resetQuery.data?.count ?? 0;
 
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-7">
@@ -46,7 +48,7 @@ export function AdminDashboard(): JSX.Element {
       <DashboardBanners />
 
       {/* At a glance */}
-      <section aria-label="At a glance" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="At a glance" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <Tile
           href="/administration/id-reviews"
           icon={IdCard}
@@ -55,6 +57,15 @@ export function AdminDashboard(): JSX.Element {
           loading={idQuery.isLoading}
           note={pendingIds > 0 ? 'Citizens are waiting for a decision' : 'Nothing waiting'}
           tone={pendingIds > 0 ? 'attention' : 'calm'}
+        />
+        <Tile
+          href="/administration/users"
+          icon={KeyRound}
+          label="Password reset requests"
+          value={resetQuery.isError ? '—' : pendingResets}
+          loading={resetQuery.isLoading}
+          note={pendingResets > 0 ? 'Staff waiting for a temporary password' : 'Nothing waiting'}
+          tone={pendingResets > 0 ? 'attention' : 'calm'}
         />
         <Tile
           href="/administration/users"

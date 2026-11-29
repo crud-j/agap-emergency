@@ -725,8 +725,8 @@ How it works: 30 s after an incident is sent, the system checks whether it moved
 
 #### MOD-48 System Administration and Account Management · 🖥️ + 🔌
 **Purpose:** The System Administrator's tools: manage accounts and roles, check system health, and change configuration safely.
-**Sign in as:** `admin@agap.local`
-**Go to:** 🖥️ **Users & Accounts**, **Integrations**, **Configuration** · 🔌 Swagger (for unlock and temporary password)
+**Sign in as:** `justinesolimanr08@gmail.com` (System Administrator) · dispatcher1 in a second browser
+**Go to:** 🖥️ **Users & Accounts**, **Integrations**, **Configuration** · 🔌 Swagger (for unlock and MFA reset)
 
 1. 🖥️ **Users & Accounts**: search by role and by part of a name, email or phone.
 2. 🖥️ **Change role** on a test user, and deactivate or activate a test user.
@@ -734,9 +734,15 @@ How it works: 30 s after an incident is sent, the system checks whether it moved
 4. 🖥️ Deactivate or change your own admin account. It is refused.
 5. 🖥️ **Integrations**: DB, Redis and queue health show, with no secrets.
 6. 🖥️ **Configuration**: update a key. Sensitive values are masked as `[sensitive]` in the audit row.
-7. 🔌 Unlock, temporary password and MFA reset have **no web button**. To have a locked account to unlock, enter a wrong password 5 times. `POST /v1/administration/users/:id/unlock` with a reason under 10 characters is refused; a valid reason works and creates an `ACCOUNT_UNLOCKED` audit row. After `POST /v1/administration/users/:id/temporary-password`, the user's old sessions stop working.
+7. 🔌 Unlock and MFA reset have **no web button**. To have a locked account to unlock, enter a wrong password 5 times. `POST /v1/administration/users/:id/unlock` with a reason under 10 characters is refused; a valid reason works and creates an `ACCOUNT_UNLOCKED` audit row.
+8. **Forgot password (staff).** 🖥️ Browser 2, signed out: **Forgot password?** → enter `dispatcher1@mdrrmo.bocaue.gov.ph` → **Ask for a temporary password**. It says "Request sent". Do it again, and with an email that doesn't exist: the same message every time.
+9. 🖥️ (admin) The bell shows "Password reset request". The dashboard tile **Password reset requests** shows 1, and **Users & Accounts** shows the request at the top (only one, even after asking twice).
+10. 🖥️ (admin) **Give temporary password** → choose how you confirmed it was them → tick "I am sure…" → **Make temporary password**. If the admin hasn't signed in for 15 minutes, the password prompt opens first; enter it and press again. The password is shown once, with **Copy**. Close the dialog: the request is gone.
+11. 🖥️ Browser 2: sign in as dispatcher1 with the temporary password. You go straight to **Change password**; nothing else opens until you choose a new one. The old password no longer works, and dispatcher1's other sign-ins were ended.
+12. 🖥️ (admin) Ask again from Browser 2, then **Close request** → "They remembered their password". The request is gone and dispatcher1's password is unchanged. **Activity Log** has a row for each request, the temporary password (with the reason) and the close.
+13. 🖥️ (admin) The key button on a staff row in **Users & Accounts** gives a temporary password without a request. Citizen rows and your own row have no key button.
 
-**Not built yet:** web buttons for unlock, temporary password and MFA reset; a "create user" screen.
+**Not built yet:** web buttons for unlock and MFA reset; a "create user" screen. A temporary password does not expire on its own; it stops working once it is changed.
 
 ### Cluster I — Analytics, Intelligence, and Surge
 

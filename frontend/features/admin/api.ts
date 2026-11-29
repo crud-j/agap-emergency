@@ -227,3 +227,44 @@ export function deleteUser(id: string): Promise<void> {
 export function upsertSystemConfig(key: string, value: unknown): Promise<SystemConfigEntry> {
   return api.put(`/administration/config/${key}`, { value }, getToken());
 }
+
+// ─── Staff password reset (MOD-49) ──────────────────────────────────────────────
+
+/** An open "forgot password" request from a staff member, waiting for a System Administrator. */
+export interface PasswordResetRequest {
+  userId: string;
+  name: string;
+  email: string | null;
+  role: string;
+  status: string;
+  organization: string | null;
+  requestedAt: string;
+  hasPasskey: boolean;
+  hasAuthenticator: boolean;
+  locked: boolean;
+}
+
+export function fetchPasswordResetRequests(): Promise<PasswordResetRequest[]> {
+  return api.get('/administration/password-reset-requests', getToken());
+}
+
+export function fetchPasswordResetRequestCount(): Promise<{ count: number }> {
+  return api.get('/administration/password-reset-requests/count', getToken());
+}
+
+export function dismissPasswordResetRequest(userId: string, reason: string): Promise<{ userId: string }> {
+  return api.post(`/administration/password-reset-requests/${userId}/dismiss`, { reason }, getToken());
+}
+
+/**
+ * New one-time password; the person must change it at their next sign-in. Shown once:
+ * the server keeps only its hash. Needs a recent sign-in (STEP_UP_REQUIRED otherwise).
+ */
+export function issueTemporaryPassword(userId: string, reason: string): Promise<{ temporaryPassword: string }> {
+  return api.post(`/administration/users/${userId}/temporary-password`, { reason }, getToken());
+}
+
+/** Signed-out "forgot password" form. Same answer for every email. */
+export function requestStaffPasswordReset(email: string): Promise<{ message: string }> {
+  return api.post('/auth/staff-password-reset', { email });
+}

@@ -105,7 +105,15 @@ export const en = {
     backupContinue: 'Continue to the console',
     forgotHeading: 'Forgot your password?',
     forgotBody:
-      'Password resets are handled by a person. Contact your MDRRMO Supervisor or System Administrator and they will issue a temporary password.',
+      'A System Administrator resets staff passwords. Enter your work email and they will contact you, make sure it is you, and give you a temporary password. You choose a new one when you sign in.',
+    forgotPasskeyHint: 'Have a passkey on this device? Go back and choose "Sign in with a passkey". No password needed.',
+    forgotEmailLabel: 'Work email',
+    forgotSubmit: 'Ask for a temporary password',
+    forgotSending: 'Sending…',
+    forgotSentHeading: 'Request sent',
+    forgotSent:
+      'If this is a staff account, a System Administrator will call you or see you in person to give you a temporary password. Nobody from AGAP will ask for it by text or email.',
+    forgotError: 'The request could not be sent. Check your connection and try again, or call your System Administrator.',
     forgotNote: 'For emergencies, use the MDRRMO hotline — AGAP complements it, never replaces it.',
     forgotBack: 'Back to sign in',
   },
@@ -588,7 +596,15 @@ export const fil: typeof en = {
     backupContinue: 'Magpatuloy sa console',
     forgotHeading: 'Nakalimutan ang password?',
     forgotBody:
-      'Tao ang humahawak ng pag-reset ng password. Makipag-ugnayan sa iyong MDRRMO Supervisor o System Administrator at magbibigay sila ng pansamantalang password.',
+      'Ang System Administrator ang nagre-reset ng password ng staff. Ilagay ang iyong work email at kokontakin ka nila, titiyakin na ikaw nga, at bibigyan ka ng pansamantalang password. Pipili ka ng bago pag nag-sign in ka.',
+    forgotPasskeyHint: 'May passkey ka sa device na ito? Bumalik at piliin ang "Mag-sign in gamit ang passkey". Hindi na kailangan ng password.',
+    forgotEmailLabel: 'Work email',
+    forgotSubmit: 'Humingi ng pansamantalang password',
+    forgotSending: 'Ipinapadala…',
+    forgotSentHeading: 'Naipadala ang request',
+    forgotSent:
+      'Kung staff account ito, tatawagan ka o pupuntahan ng System Administrator para ibigay ang pansamantalang password. Walang taga-AGAP na hihingi nito sa text o email.',
+    forgotError: 'Hindi naipadala ang request. Tingnan ang iyong koneksyon at subukan ulit, o tawagan ang iyong System Administrator.',
     forgotNote: 'Para sa emergency, gamitin ang hotline ng MDRRMO — kinukumpleto lang ito ng AGAP, hindi pinapalitan.',
     forgotBack: 'Bumalik sa sign in',
   },

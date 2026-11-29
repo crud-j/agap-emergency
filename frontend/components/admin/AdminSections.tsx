@@ -3,7 +3,7 @@
 import { useState, type JSX, type ReactNode } from 'react';
 import {
   Search,
-  UserCheck, UserX, Trash2, Edit, XCircle,
+  UserCheck, UserX, Trash2, Edit, XCircle, KeyRound,
   Settings, CheckCircle2, Info,
 } from 'lucide-react';
 import {
@@ -25,6 +25,8 @@ import {
 } from '@/features/admin/hooks';
 import type { AdminUser, AdminUserListParams, SystemConfigEntry } from '@/features/admin/api';
 import { cn } from '@/lib/utils';
+import { useAuthUser } from '@/lib/use-auth';
+import { PasswordResetRequests, TemporaryPasswordDialog, type TemporaryPasswordTarget } from '@/components/admin/PasswordResetRequests';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -34,6 +36,8 @@ const USER_ROLES = [
 ] as const;
 
 const USER_STATUSES = ['ACTIVE', 'PENDING_VERIFICATION', 'SUSPENDED', 'DEACTIVATED'] as const;
+/** Reset their own password with a texted code in the app; staff get a temporary password from here. */
+const SELF_SERVICE_ROLES: readonly string[] = ['CITIZEN', 'BYSTANDER'];
 const PER_PAGE = 20;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -200,6 +204,8 @@ export function UsersTab({ initialSearch = '' }: { initialSearch?: string } = {}
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [roleTarget, setRoleTarget] = useState<AdminUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [tempTarget, setTempTarget] = useState<TemporaryPasswordTarget | null>(null);
+  const me = useAuthUser();
 
   const params: AdminUserListParams = {
     page,
@@ -278,6 +284,20 @@ export function UsersTab({ initialSearch = '' }: { initialSearch?: string } = {}
           >
             <Edit size={14} />
           </button>
+          {/* Staff only, and never your own account (the server refuses it). */}
+          {!SELF_SERVICE_ROLES.includes(row.role) && row.id !== me?.id && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setTempTarget({ userId: row.id, name: row.full_name ?? row.email ?? 'this person', email: row.email, role: row.role, fromRequest: false });
+              }}
+              title="Give a temporary password"
+              aria-label={`Give ${row.full_name ?? row.email ?? 'this person'} a temporary password`}
+              className="p-1.5 rounded-lg hover:bg-agap-greenSoft text-agap-textSub hover:text-agap-green transition-colors"
+            >
+              <KeyRound size={14} />
+            </button>
+          )}
           {row.status !== 'ACTIVE' ? (
             <button
               onClick={(e) => { e.stopPropagation(); activate.mutate(row.id); }}
@@ -311,6 +331,9 @@ export function UsersTab({ initialSearch = '' }: { initialSearch?: string } = {}
 
   return (
     <div className="space-y-4">
+      {/* Staff who asked for a reset on the sign-in page; hidden when none. */}
+      <PasswordResetRequests />
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
@@ -376,6 +399,7 @@ export function UsersTab({ initialSearch = '' }: { initialSearch?: string } = {}
 
       <RoleChangeDialog target={roleTarget} onClose={() => setRoleTarget(null)} />
       <DeleteDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} />
+      <TemporaryPasswordDialog target={tempTarget} onClose={() => setTempTarget(null)} />
     </div>
   );
 }

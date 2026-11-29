@@ -12,6 +12,10 @@ import {
   deactivateUser,
   deleteUser,
   upsertSystemConfig,
+  fetchPasswordResetRequests,
+  fetchPasswordResetRequestCount,
+  dismissPasswordResetRequest,
+  issueTemporaryPassword,
   type AdminUserListParams,
   type ConfigListParams,
   type SmsLogParams,
@@ -99,4 +103,47 @@ export function useUpsertConfig() {
       upsertSystemConfig(key, value),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['system-config'] }),
   });
+}
+
+// ─── Staff password reset (MOD-49) ──────────────────────────────────────────────
+
+const RESET_REQUESTS_KEY = ['password-reset-requests'];
+
+export function usePasswordResetRequests() {
+  return useQuery({
+    queryKey: RESET_REQUESTS_KEY,
+    queryFn: fetchPasswordResetRequests,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+}
+
+/** For the admin dashboard and nav badge: just the number. */
+export function usePasswordResetRequestCount(enabled = true) {
+  return useQuery({
+    queryKey: [...RESET_REQUESTS_KEY, 'count'],
+    queryFn: fetchPasswordResetRequestCount,
+    enabled,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+}
+
+function useResetMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: RESET_REQUESTS_KEY });
+      void qc.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+  });
+}
+
+export function useIssueTemporaryPassword() {
+  return useResetMutation(({ userId, reason }: { userId: string; reason: string }) => issueTemporaryPassword(userId, reason));
+}
+
+export function useDismissPasswordResetRequest() {
+  return useResetMutation(({ userId, reason }: { userId: string; reason: string }) => dismissPasswordResetRequest(userId, reason));
 }

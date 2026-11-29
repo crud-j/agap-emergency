@@ -16,6 +16,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AdministrationService } from './administration.service';
 import { SystemHealthService } from './system-health.service';
 import { SmsActivityService } from './sms-activity.service';
+import { StaffPasswordResetService } from './staff-password-reset.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -35,6 +36,7 @@ export class AdministrationController {
     private readonly administrationService: AdministrationService,
     private readonly systemHealth: SystemHealthService,
     private readonly smsActivity: SmsActivityService,
+    private readonly staffPasswordReset: StaffPasswordResetService,
   ) {}
 
   @Get('users')
@@ -57,6 +59,31 @@ export class AdministrationController {
       ...(organizationId && { organizationId }),
       ...(mfa && { mfa }),
     });
+  }
+
+  // ── Staff "forgot password" requests (MOD-49) ──────────────────────────────
+
+  @Get('password-reset-requests')
+  @ApiOperation({ summary: 'Open staff password reset requests, newest first' })
+  async passwordResetRequests() {
+    return this.staffPasswordReset.listOpen();
+  }
+
+  @Get('password-reset-requests/count')
+  @ApiOperation({ summary: 'How many staff password reset requests are open' })
+  async passwordResetRequestCount() {
+    return this.staffPasswordReset.countOpen();
+  }
+
+  /** Answering a request is POST users/:id/temporary-password; this closes one without a new password. */
+  @Post('password-reset-requests/:userId/dismiss')
+  @ApiOperation({ summary: 'Close a password reset request without a new password' })
+  async dismissPasswordResetRequest(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() body: AdminUserActionDto,
+    @Request() req: any,
+  ) {
+    return this.staffPasswordReset.dismiss(userId, body.reason, req.user.id);
   }
 
   @Post('users/:id/unlock')
