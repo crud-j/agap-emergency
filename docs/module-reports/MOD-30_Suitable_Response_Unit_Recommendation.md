@@ -51,7 +51,7 @@ Decision support, not decision-making: the system never decides which unit goes,
 | 1 | Phone calls asking around which units are free and how far away | `backend/src/dispatch/resource-matching/resource-matching.service.ts` |
 | 2 | Dispatcher's own memory of unit locations and typical availability | A required-capability matrix mapping incident category to unit capability |
 | 3 | No distance calculation — just a rough sense of "who's close" | PostGIS distance calculation from the units' base locations (20 km limit) |
-| 4 | — | Operations Center Dispatch screen displaying the ranked list and reasons alongside the Authorize Dispatch action (MOD-31) |
+| 4 | — | Operations Center Dispatch screen displaying the ranked list and reasons alongside the Send action (MOD-31) |
 
 ---
 

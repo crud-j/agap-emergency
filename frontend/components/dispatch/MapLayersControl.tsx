@@ -83,12 +83,12 @@ export function MapLayersControl({
               className="h-4 w-4 accent-emerald-600"
             />
           </label>
-          <p className="px-2 pb-2 text-[11px] leading-snug text-slate-500">
+          <p className="px-2 pb-2 text-xs leading-snug text-slate-500">
             Destination hospitals of units in the field always show.
           </p>
 
           <div className="border-t border-slate-100 px-2 pt-2.5">
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Legend</p>
+            <p className="mb-1.5 text-xs font-bold text-slate-700">What the map shows</p>
             <ul className="flex flex-col gap-1.5 text-[12px] text-slate-600">
               {PRIORITIES.map((p) => (
                 <li key={p.label} className="flex items-center gap-2">

@@ -2,13 +2,13 @@ import type { LucideIcon } from 'lucide-react';
 import { ACTIVE_INCIDENT_STATUSES } from '@agap/shared';
 export { priorityLabel } from '@agap/shared';
 import {
-  Activity,
+  HeartPulse,
   Car,
   Waves,
   CloudLightning,
   Flame,
-  AlertTriangle,
-  Layers,
+  Factory,
+  Construction,
   LifeBuoy,
   CircleAlert,
 } from 'lucide-react';
@@ -60,8 +60,9 @@ export function formatAffectedCount(
 
 export function categoryIcon(category?: string | null): LucideIcon {
   switch (category) {
+    // Each icon means one thing on screen: AlertTriangle stays "warning", Layers stays "map layers".
     case 'MEDICAL':
-      return Activity;
+      return HeartPulse;
     case 'ROAD_ACCIDENT':
       return Car;
     case 'FLOOD':
@@ -71,9 +72,9 @@ export function categoryIcon(category?: string | null): LucideIcon {
     case 'FIRE':
       return Flame;
     case 'INDUSTRIAL':
-      return AlertTriangle;
+      return Factory;
     case 'DEBRIS':
-      return Layers;
+      return Construction;
     case 'RESCUE':
       return LifeBuoy;
     default:

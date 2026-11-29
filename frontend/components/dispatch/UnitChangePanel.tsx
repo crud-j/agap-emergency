@@ -90,20 +90,20 @@ export function UnitChangePanel({
     const ok = await confirmAction(
       replacing && chosen
         ? {
-            title: `Replace ${unitName} with ${chosen.call_sign ?? chosen.name}?`,
+            title: `Swap ${unitName} for ${chosen.call_sign ?? chosen.name}?`,
             html: `<p class="text-[13px] text-agap-textMid"><span class="font-mono font-semibold text-agap-textMain">${escapeHtml(reference)}</span></p>
               <p class="mt-2 text-[13px] text-agap-textMid">Reason: ${escapeHtml(reasonText)}</p>
               <p class="mt-2 text-[13px] text-agap-textMid">${crewNames.length ? `New crew: ${escapeHtml(crewNames.join(', '))}` : '<strong>No crew on duty for this unit.</strong> Nobody will receive the assignment until crew is added.'}</p>
               <p class="mt-3 text-[12px] text-agap-hint">${escapeHtml(unitName)}'s crew is told to stand down.</p>`,
-            confirmText: 'Replace unit',
+            confirmText: 'Yes, swap unit',
             icon: 'warning',
           }
         : {
-            title: `Recall ${unitName}?`,
+            title: `Call back ${unitName}?`,
             html: `<p class="text-[13px] text-agap-textMid"><span class="font-mono font-semibold text-agap-textMain">${escapeHtml(reference)}</span></p>
               <p class="mt-2 text-[13px] text-agap-textMid">Reason: ${escapeHtml(reasonText)}</p>
               <p class="mt-3 text-[12px] text-agap-hint">The crew is told to stand down. If no other unit is responding, the incident goes back to the dispatch queue.</p>`,
-            confirmText: 'Recall unit',
+            confirmText: 'Yes, call back',
             tone: 'danger',
             icon: 'warning',
           },
@@ -116,11 +116,11 @@ export function UnitChangePanel({
           dispatchId: dispatch.id,
           body: { ...body, resourceId: chosen.id, ...(crewIds.length ? { crewIds } : {}) },
         });
-        void notify('success', { title: `${unitName} replaced`, text: `${chosen.call_sign ?? chosen.name} → ${reference}. Waiting for the crew to accept.` });
+        void notify('success', { title: `${unitName} swapped`, text: `${chosen.call_sign ?? chosen.name} → ${reference}. Waiting for the crew to accept.` });
       } else {
         const result = await cancel.mutateAsync({ dispatchId: dispatch.id, body });
         void notify('success', {
-          title: `${unitName} recalled`,
+          title: `${unitName} called back`,
           text: result.incidentStatus === 'DISPATCH_PENDING'
             ? `${reference} is back in the dispatch queue. Send another unit.`
             : `${reference} keeps its other units.`,
@@ -138,7 +138,7 @@ export function UnitChangePanel({
     <div className="mt-2.5 space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
       <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900">
         <Icon size={14} aria-hidden="true" />
-        {replacing ? `Replace ${unitName}` : `Recall ${unitName}`}
+        {replacing ? `Swap ${unitName} for another unit` : `Call back ${unitName}`}
       </p>
 
       <fieldset>
@@ -179,7 +179,7 @@ export function UnitChangePanel({
       {replacing && (
         <fieldset>
           <legend className="mb-1.5 text-[12px] font-semibold text-slate-600">
-            Replacement unit{unitType ? ` (${resourceTypeLabel(unitType)} listed first)` : ''}
+            New unit{unitType ? ` (${resourceTypeLabel(unitType)} listed first)` : ''}
           </legend>
           {unitsLoading ? (
             <p className="text-[12px] text-slate-500">Loading available units…</p>
@@ -227,7 +227,7 @@ export function UnitChangePanel({
           disabled={!ready || busy}
           onClick={() => void submit()}
         >
-          {replacing ? 'Replace unit' : 'Recall unit'}
+          {replacing ? 'Swap unit' : 'Call back unit'}
         </Button>
       </div>
     </div>

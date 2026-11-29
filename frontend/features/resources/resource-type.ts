@@ -1,5 +1,22 @@
 import { ResourceType } from '@agap/shared';
+import { Ambulance, Bike, Construction, FireExtinguisher, RadioTower, Ship, Truck, type LucideIcon } from 'lucide-react';
 import { titleCase } from '@/lib/incident-format';
+
+/** One picture per unit type, so an ambulance, a boat and a fire truck don't all look like a truck. */
+const RESOURCE_TYPE_ICON: Record<ResourceType, LucideIcon> = {
+  [ResourceType.AMBULANCE]:            Ambulance,
+  [ResourceType.FIRE_TRUCK]:           FireExtinguisher,
+  [ResourceType.RESCUE_TRUCK]:         Truck,
+  [ResourceType.RESCUE_BOAT]:          Ship,
+  [ResourceType.CLEARING_EQUIPMENT]:   Construction,
+  [ResourceType.MOTORCYCLE_RESPONDER]: Bike,
+  [ResourceType.COMMAND_VEHICLE]:      RadioTower,
+  [ResourceType.OTHER]:                Truck,
+};
+
+export function resourceTypeIcon(type?: string | null): LucideIcon {
+  return RESOURCE_TYPE_ICON[type as ResourceType] ?? Truck;
+}
 
 /** Exactly the database's resource_type values (shared enum), in picker order. */
 export const RESOURCE_TYPES: readonly ResourceType[] = Object.values(ResourceType);

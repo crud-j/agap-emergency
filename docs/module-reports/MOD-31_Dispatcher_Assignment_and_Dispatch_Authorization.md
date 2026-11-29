@@ -27,7 +27,7 @@ Enforce one of AGAP's core rules directly in the workflow: dispatch recommendati
 **Tasks Performed**
 1. Opens the Dispatch screen for a validated incident (Acknowledged or Assessed), showing the ranked unit recommendation from MOD-30.
 2. Lets the dispatcher select a unit and choose its crew before confirming.
-3. Requires an explicit "Authorize Dispatch" click, followed by a confirmation dialog that lists the units, crew and notes, as the authorization step — nothing is sent automatically before it.
+3. Requires an explicit **Send** click (the button names the unit, e.g. "Send ALPHA-1"; it was "Authorize Dispatch" before 2026-11-29), followed by a confirmation dialog that lists the units, crew and notes, as the authorization step — nothing is sent automatically before it.
 4. Persists every assignment, authorization and acceptance with timestamps and writes each to the audit trail.
 
 ---
@@ -77,7 +77,7 @@ Enforce one of AGAP's core rules directly in the workflow: dispatch recommendati
 |---|---|---|
 | 1 | From a validated incident (Acknowledged, Assessed or Dispatch Pending), the dispatcher opens it on the Live Dispatch screen, which already shows the ranked unit recommendation from MOD-30. | User Action |
 | 2 | The dispatcher selects a unit, picks its crew members from the responder list, and may add dispatch notes. | User Action |
-| 3 | The dispatcher clicks Authorize Dispatch and confirms the summary dialog (units, crew, notes) — this explicit confirmation is the authorization; nothing is sent automatically before it. A notification then confirms which units were sent, or a message explains which unit failed. | User Action |
+| 3 | The dispatcher clicks Send and confirms the summary dialog (units, crew, notes) — this explicit confirmation is the authorization; nothing is sent automatically before it. A notification then confirms which units were sent, or a message explains which unit failed. | User Action |
 | 4 | The backend validates the request, authenticates the dispatcher, and persists the assignment with an identifier and timestamp. If another dispatcher or supervisor sent a unit to the same incident after this form was opened, it refuses the dispatch and names that unit and its sender, so one call never gets two units by accident. | Database |
 | 5 | A dispatch-created event is broadcast live to the operations screens, and each crew member gets a "New assignment" push on their phone (MOD-18). | Notification |
 
@@ -94,14 +94,14 @@ Enforce one of AGAP's core rules directly in the workflow: dispatch recommendati
 ## Owner notes (not part of the report)
 
 **Test before signing:**
-1. Open an Assessed incident → Dispatch, pick the recommended unit, add a crew member, and click Authorize Dispatch — confirm the audit entry records the explicit click.
+1. Open an Assessed incident → Dispatch, pick the recommended unit, add a crew member, and click Send — confirm the audit entry records the explicit click.
 2. Confirm the crew member's phone gets the "New assignment" push and the unit shows as Dispatched on the Fleet board.
 
-**Recall and replace (2026-11-13):** on the Dispatch screen each unit that hasn't reached the scene has **Replace** and **Recall**. The dispatcher picks a reason ("Other" needs a note); it goes to the incident timeline and the audit trail, and the crew gets an "Assignment cancelled" push. Replace swaps the unit in one transaction (`PATCH /v1/dispatch/:id/reassign`), so if the new unit was just taken the original stays assigned. Recalling the only unit sends the incident back to Dispatch Pending and the dispatch form reappears (`PATCH /v1/dispatch/:id/cancel`). Once a unit is on scene, only its crew ends its part (Finish), so a patient on board is never cancelled from the console. A cancelled crew can no longer accept or post status updates.
+**Recall and replace (2026-11-13):** on the Dispatch screen each unit that hasn't reached the scene has **Swap unit** (replace) and **Call back** (recall). The dispatcher picks a reason ("Other" needs a note); it goes to the incident timeline and the audit trail, and the crew gets an "Assignment cancelled" push. Replace swaps the unit in one transaction (`PATCH /v1/dispatch/:id/reassign`), so if the new unit was just taken the original stays assigned. Recalling the only unit sends the incident back to Dispatch Pending and the dispatch form reappears (`PATCH /v1/dispatch/:id/cancel`). Once a unit is on scene, only its crew ends its part (Finish), so a patient on board is never cancelled from the console. A cancelled crew can no longer accept or post status updates.
 
 **Test before signing (recall / replace):**
-3. Dispatch one unit, click **Recall**, choose "Wrong unit sent" — the incident returns to Dispatch Pending, the unit is Available on the Fleet board, the crew phone gets "Assignment cancelled", and the Audit log shows the reason.
-4. Dispatch a unit, click **Replace**, pick another unit — exactly one active unit remains, the new crew gets "New assignment", the old crew "Assignment cancelled".
+3. Dispatch one unit, click **Call back**, choose "Wrong unit sent" — the incident returns to Dispatch Pending, the unit is Available on the Fleet board, the crew phone gets "Assignment cancelled", and the Audit log shows the reason.
+4. Dispatch a unit, click **Swap unit**, pick another unit — exactly one active unit remains, the new crew gets "New assignment", the old crew "Assignment cancelled".
 5. Mark a unit On scene from the phone — Replace and Recall disappear for it.
 
 **Two people on one incident (2026-11-14):** each dispatch carries how many units its sender saw on the incident (`expectedActiveUnits`). Under the incident lock the backend counts active units; if there are more, it refuses with 409 `INCIDENT_DISPATCH_CHANGED` ("Ana Cruz already dispatched RESCUE-1 … Your unit was not sent"). Before this, the late dispatch was silently accepted as an additional unit. "Dispatch another unit" and multi-unit sends still work, since they count what they saw. Clients that omit the field are not checked.
@@ -116,5 +116,5 @@ Enforce one of AGAP's core rules directly in the workflow: dispatch recommendati
 
 **Do not claim:**
 - Integration with any external CAD/radio dispatch system.
-- Automatic unit mobilization — every dispatch requires the dispatcher's explicit Authorize Dispatch click.
+- Automatic unit mobilization — every dispatch requires the dispatcher's explicit Send click and confirmation.
 - Implementation boundary: this module does not talk to any outside radio/CAD dispatch system, and it never mobilizes a unit automatically — authorization is always a human decision made through the explicit Authorize Dispatch click.

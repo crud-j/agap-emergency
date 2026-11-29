@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, type JSX } from 'react';
-import { Clock, Crosshair, Hourglass, LocateFixed, Navigation, Repeat, Truck, Undo2, Users, WifiOff } from 'lucide-react';
+import { Clock, Crosshair, Hourglass, LocateFixed, Navigation, Repeat, Undo2, Users, WifiOff } from 'lucide-react';
 import { isDispatchChangeable, isSignalLost } from '@agap/shared';
 import { useIncidentDispatches } from '@/features/dispatch/hooks';
 import type { IncidentDispatch } from '@/features/dispatch/api';
 import { useIncidentUnits, useLiveResponders } from '@/features/map/hooks';
 import { formatAge, formatEta, trackingPhase } from '@/features/map/live-tracking';
 import { titleCase } from '@/lib/incident-format';
+import { resourceTypeIcon, resourceTypeLabel } from '@/features/resources/resource-type';
 import { useNow } from '@/lib/use-now';
 import { UnitChangePanel, type UnitChangeMode } from './UnitChangePanel';
 
@@ -95,9 +96,9 @@ export function UnitTrackingCard({
                 <Hourglass size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold">
-                    {detail?.resources ? `${callSign} · waiting for the crew to accept` : 'Waiting for the crew to accept'}
+                    {detail?.resources ? `${callSign} · waiting for the crew to say yes` : 'Waiting for the crew to say yes'}
                   </p>
-                  <p className="mt-0.5 text-[13px] leading-relaxed">Their location shows here once they accept.</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed">Their location shows here once they say yes.</p>
                 </div>
               </div>
               {actions}
@@ -116,6 +117,7 @@ export function UnitTrackingCard({
         const shownType = unitType ?? unit?.resourceType ?? fix?.resource_type ?? null;
         const crew = (detail?.dispatch_crew ?? []).map((c) => c.users?.full_name).filter(Boolean) as string[];
         const tracked = d.id === trackedDispatchId;
+        const TypeIcon = resourceTypeIcon(shownType);
 
         return (
           <div
@@ -127,17 +129,17 @@ export function UnitTrackingCard({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[14px] font-bold text-agap-textMain">
-                  <Truck size={14} className="shrink-0 text-agap-green" />
+                  <TypeIcon size={16} className="shrink-0 text-agap-green" aria-hidden="true" />
                   {shownCallSign}
                 </p>
                 <p className="mt-0.5 text-[12px] text-agap-textMid">
-                  {shownType ? titleCase(shownType) : 'Unit'}
+                  {shownType ? resourceTypeLabel(shownType) : 'Unit'}
                   {detail?.resources?.name && detail.resources.name !== shownCallSign ? ` · ${detail.resources.name}` : ''}
                 </p>
               </div>
               <div className="shrink-0 text-right">
+                <p className="text-[12px] font-medium text-agap-textMid">Arrives in about</p>
                 <p className="text-[15px] font-bold tabular-nums text-agap-textMain">{formatEta(unit?.eta.seconds)}</p>
-                <p className="text-[12px] font-medium text-agap-textMid">ETA (estimate)</p>
               </div>
             </div>
 
@@ -156,9 +158,9 @@ export function UnitTrackingCard({
             >
               {lost ? <WifiOff size={12} className="shrink-0" /> : <Clock size={12} className="shrink-0 text-agap-textSub" />}
               {!hasPosition
-                ? 'Accepted · waiting for their GPS'
+                ? 'Crew said yes · waiting for their GPS'
                 : lost
-                  ? `Signal lost (last seen ${formatAge(updatedAt, now)}). Unit is still assigned.`
+                  ? `No signal (last seen ${formatAge(updatedAt, now)}). The unit is still on this call.`
                   : `Updated ${formatAge(updatedAt, now)}`}
             </p>
 
@@ -176,7 +178,7 @@ export function UnitTrackingCard({
                   }`}
                 >
                   <LocateFixed size={13} />
-                  {tracked && follow ? 'Following' : 'Follow unit'}
+                  {tracked && follow ? 'Following on map' : 'Follow on map'}
                 </button>
                 <button
                   type="button"
@@ -185,7 +187,7 @@ export function UnitTrackingCard({
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-agap-track/60 bg-white px-2 py-1.5 text-[12px] font-semibold text-agap-textMid transition-colors hover:border-agap-green/40 hover:text-agap-green disabled:opacity-50"
                 >
                   <Crosshair size={13} />
-                  Show scene + unit
+                  Show unit and scene
                 </button>
               </div>
             )}
@@ -197,14 +199,14 @@ export function UnitTrackingCard({
       {phase === 'accepted' && (
         <p className="flex items-center gap-1 text-[12px] text-agap-textSub">
           <Navigation size={10} className="shrink-0" />
-          ETA is an estimate, not a guarantee.
+          Arrival times are estimates, not promises.
         </p>
       )}
     </div>
   );
 }
 
-/** Replace / Recall, shown until the unit reaches the scene. Hidden while its panel is open. */
+/** Swap unit / Call back (replace / recall, MOD-31), shown until the unit reaches the scene. Hidden while its panel is open. */
 function ChangeActions({
   open, onReplace, onRecall,
 }: { open: UnitChangeMode | null; onReplace: () => void; onRecall: () => void }): JSX.Element | null {
@@ -218,7 +220,7 @@ function ChangeActions({
         className={`${base} border-agap-track/60 text-agap-textMid hover:border-agap-green/40 hover:text-agap-green focus-visible:ring-emerald-500/50`}
       >
         <Repeat size={13} aria-hidden="true" />
-        Replace
+        Swap unit
       </button>
       <button
         type="button"
@@ -226,7 +228,7 @@ function ChangeActions({
         className={`${base} border-red-200 text-red-700 hover:bg-red-50 focus-visible:ring-red-400/50`}
       >
         <Undo2 size={13} aria-hidden="true" />
-        Recall
+        Call back
       </button>
     </div>
   );

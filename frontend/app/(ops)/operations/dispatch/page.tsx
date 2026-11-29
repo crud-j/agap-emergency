@@ -6,8 +6,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   Siren, Truck, MapPin, Users, CheckCircle2, ExternalLink,
-  Search, X, Navigation, UserCheck, ChevronDown, ChevronUp,
-  Wifi, ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, AlertTriangle, Info, Plus,
+  Search, X, Navigation, UserCheck, ChevronDown,
+  Wifi, ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, AlertTriangle, Info, Plus, PhoneCall, Send,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   Button, PriorityBadge, StatusChip, Badge, Skeleton,
@@ -18,7 +19,7 @@ import {
   useDispatchQueue, useDispatchRecommendations, useAvailableUnits, useCreateDispatch, useIncidentDispatches,
 } from '@/features/dispatch/hooks';
 import { homeCrew, planUnitSelection, type CandidateUnit, type UnitSelectionPlan } from '@/features/dispatch/unit-selection';
-import { resourceTypeLabel } from '@/features/resources/resource-type';
+import { resourceTypeIcon, resourceTypeLabel } from '@/features/resources/resource-type';
 import { useResponders } from '@/features/responders/hooks';
 import { isFreeForCrew } from '@/features/responders/readiness';
 import { useIncident, useUpdateIncidentStatus } from '@/features/incidents/hooks';
@@ -60,12 +61,12 @@ const LIFECYCLE_ORDER = [
   'DISPATCHED', 'EN_ROUTE', 'ON_SCENE', 'TRANSPORTING', 'ASSISTING', 'RESOLVED', 'CLOSED',
 ];
 
-const STEPS: Array<{ label: string; reached: string }> = [
-  { label: 'Acknowledge', reached: 'ACKNOWLEDGED' },
-  { label: 'Assess',      reached: 'ASSESSED' },
-  { label: 'Dispatch',    reached: 'DISPATCHED' },
-  { label: 'On scene',    reached: 'ON_SCENE' },
-  { label: 'Resolved',    reached: 'RESOLVED' },
+/** "Call taken" covers Received + Acknowledged (one "Take this call" button); Assessed is optional, so no step. */
+const STEPS: Array<{ label: string; reached: string; Icon: LucideIcon }> = [
+  { label: 'Call taken', reached: 'ACKNOWLEDGED', Icon: PhoneCall },
+  { label: 'Units sent', reached: 'DISPATCHED',   Icon: Send },
+  { label: 'At scene',   reached: 'ON_SCENE',     Icon: MapPin },
+  { label: 'Done',       reached: 'RESOLVED',     Icon: CheckCircle2 },
 ];
 
 const PRIORITY_STRIP: Record<string, string> = {
@@ -80,6 +81,14 @@ const PRIORITY_DOT: Record<string, string> = {
   HIGH:     'bg-orange-500',
   MEDIUM:   'bg-amber-400',
   LOW:      'bg-emerald-500',
+};
+
+/** Category icon box in the incident header, coloured by priority. Never green: green means "ready / OK". */
+const PRIORITY_ICON_BOX: Record<string, string> = {
+  CRITICAL: 'border-red-100 bg-red-50 text-red-600',
+  HIGH:     'border-orange-100 bg-orange-50 text-orange-600',
+  MEDIUM:   'border-amber-100 bg-amber-50 text-amber-600',
+  LOW:      'border-slate-200 bg-slate-50 text-slate-600',
 };
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-agap-green';
@@ -268,7 +277,7 @@ function LiveDispatchPage(): JSX.Element {
     });
   }, [incidents, isLoading, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Counts ignore the search box. "Immediate" = Critical incidents still waiting for a
+  // Counts ignore the search box. "N critical" (inside Waiting) = Critical incidents still waiting for a
   // unit: the ones someone must act on now (a Critical already responding is tracked).
   const criticalCount = useMemo(() => waitingAll.filter((i) => i.priority === 'CRITICAL').length, [waitingAll]);
   const awaitingCount = waitingAll.length;
@@ -351,6 +360,7 @@ function LiveDispatchPage(): JSX.Element {
       (out[r.incident_id] ??= []).push({
         key: r.dispatchId ?? r.responderId,
         label: r.call_sign ?? r.resource_name ?? 'Unit',
+        type: r.resource_type ?? null,
         chip: (r.dispatchId && unitLegs[r.dispatchId]) || legChip(null),
       });
     }
@@ -426,13 +436,13 @@ function LiveDispatchPage(): JSX.Element {
                     </>
                   )}
                   <span aria-hidden="true" className="text-white/20">·</span>
-                  <span className="text-sm font-medium text-emerald-50 tabular-nums">{formatEta(trackedEtaSeconds)}</span>
-                  <span className="rounded bg-emerald-500/20 border border-emerald-400/30 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 uppercase tracking-widest">
-                    est
+                  <span className="text-sm font-medium text-emerald-50 tabular-nums">about {formatEta(trackedEtaSeconds)}</span>
+                  <span className="rounded border border-emerald-400/30 bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200">
+                    estimate
                   </span>
                   {routeLastKnown && (
-                    <span className="rounded bg-amber-500/20 border border-amber-400/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-300">
-                      last known
+                    <span className="rounded border border-amber-400/30 bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-amber-200">
+                      old position
                     </span>
                   )}
                 </>
@@ -443,13 +453,16 @@ function LiveDispatchPage(): JSX.Element {
           <div className={`pointer-events-none absolute z-[1000] ${PILL_POSITION} animate-in slide-in-from-bottom-4 fade-in duration-500`}>
             <div className={PILL}>
               <Navigation size={14} aria-hidden="true" className="text-emerald-400 shrink-0" />
+              <span className="text-[13px] font-semibold text-white">Nearest unit</span>
+              <span aria-hidden="true" className="text-white/20">·</span>
               <span className="font-mono text-[13px] font-semibold text-white tabular-nums">{km(nearestMeters)}</span>
               <span aria-hidden="true" className="text-white/20">·</span>
+              {/* A straight-line guess (2 min per km), not a route ETA: always labelled. */}
               <span className="text-[13px] font-medium text-emerald-50 tabular-nums">
-                ~{etaMins(nearestMeters)} min
+                about {etaMins(nearestMeters)} min
               </span>
-              <span className="rounded bg-emerald-500/20 border border-emerald-400/30 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 uppercase tracking-widest">
-                nearest unit
+              <span className="rounded border border-emerald-400/30 bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200">
+                estimate
               </span>
             </div>
           </div>
@@ -467,27 +480,31 @@ function LiveDispatchPage(): JSX.Element {
         {/* Queue view — stays mounted while an incident is open, so the list keeps its scroll position. */}
         <div className={`min-h-0 flex-1 flex-col animate-in slide-in-from-left-4 fade-in duration-300 motion-reduce:animate-none ${selectedId ? 'hidden' : 'flex'}`}>
 
-          {/* Counts; the first three open the list they count. */}
-          <div className="grid shrink-0 grid-cols-2 gap-px bg-slate-200/50 p-[1px] sm:grid-cols-4">
-            <StatCard value={criticalCount} label="Immediate" hint="Critical, waiting for a unit" tone="danger" pulse={criticalCount > 0} onClick={() => setPickedTab('waiting')} />
-            <StatCard value={awaitingCount} label="Waiting" hint="Waiting for a unit" tone="amber" onClick={() => setPickedTab('waiting')} />
-            <StatCard value={respondingCount} label="Responding" hint="Units out on these incidents" tone="info" onClick={() => setPickedTab('responding')} />
-            <StatCard value={availableCount} label="Free units" hint="Units available to dispatch" tone="green" />
+          {/* The counts are the list tabs (Critical sits inside Waiting); free units is a count only.
+              The connection state lives on the map, top right, where it stays in view. */}
+          <div className="grid shrink-0 grid-cols-3 gap-px bg-slate-200/50 p-[1px]">
+            <div role="tablist" aria-label="Incident lists" className="col-span-2 grid grid-cols-2 gap-px">
+              <CountTile
+                value={awaitingCount}
+                label="Waiting"
+                hint="Waiting for a unit"
+                tone="amber"
+                urgent={criticalCount > 0 ? `${criticalCount} ${priorityLabel('CRITICAL').toLowerCase()}` : null}
+                tab={{ active: tab === 'waiting', onClick: () => setPickedTab('waiting') }}
+              />
+              <CountTile
+                value={respondingCount}
+                label="Responding"
+                hint="Units out on these incidents"
+                tone="info"
+                tab={{ active: tab === 'responding', onClick: () => setPickedTab('responding') }}
+              />
+            </div>
+            <CountTile value={availableCount} label="Ready units" hint="Units ready to send" tone="green" />
           </div>
 
-          {/* Lists & Search */}
-          <div className="shrink-0 border-b border-slate-100 bg-white/50 px-5 pb-4 pt-3 backdrop-blur-md">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div role="tablist" aria-label="Incident lists" className="flex gap-1 rounded-xl bg-slate-100/80 p-1">
-                <ListTab active={tab === 'waiting'} onClick={() => setPickedTab('waiting')} count={awaitingCount} tone="amber">Waiting</ListTab>
-                <ListTab active={tab === 'responding'} onClick={() => setPickedTab('responding')} count={respondingCount} tone="info">Responding</ListTab>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 ring-1 ring-inset ring-emerald-500/20">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-700">Live</span>
-              </div>
-            </div>
-
+          {/* Search */}
+          <div className="shrink-0 border-b border-slate-100 bg-white/50 px-5 py-3 backdrop-blur-md">
             <div className="group relative flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white pl-3.5 pr-1.5 shadow-sm transition-all focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
               <Search size={14} className="shrink-0 text-slate-400 group-focus-within:text-emerald-500 transition-colors" aria-hidden="true" />
               <input
@@ -512,7 +529,7 @@ function LiveDispatchPage(): JSX.Element {
           </div>
 
           {/* The selected list */}
-          <div ref={queueListRef} role="tabpanel" aria-label={tab === 'waiting' ? 'Waiting for a unit' : 'Responding'} className="min-h-0 max-h-[60vh] flex-1 overflow-y-auto bg-white/40 scrollbar-thin lg:max-h-none">
+          <div ref={queueListRef} id="dispatch-list-panel" role="tabpanel" aria-label={tab === 'waiting' ? 'Waiting for a unit' : 'Responding'} className="min-h-0 max-h-[60vh] flex-1 overflow-y-auto bg-white/40 scrollbar-thin lg:max-h-none">
             {isLoading ? (
               <div className="space-y-2 p-4">
                 {Array.from({ length: 3 }).map((_, i) => (
@@ -573,13 +590,6 @@ function LiveDispatchPage(): JSX.Element {
               >
                 <ArrowLeft size={16} aria-hidden="true" />
                 {tab === 'waiting' ? 'Waiting' : 'Responding'}
-                {visibleList.length > 0 && (
-                  <span className={`rounded-full px-1.5 text-[11px] font-bold leading-5 tabular-nums ${
-                    tab === 'waiting' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'
-                  }`}>
-                    {visibleList.length}
-                  </span>
-                )}
               </button>
               {queueIndex >= 0 && visibleList.length > 1 && (
                 <div className="flex items-center gap-1">
@@ -650,58 +660,59 @@ function pickTrackedUnit(
 
 // ─── Stat card ────────────────────────────────────────────────────────────────
 
-/** A count tile. With `onClick` it opens the list it counts (a shortcut for the tabs below). */
-function StatCard({ value, label, hint, tone, pulse, onClick }: {
-  value: number; label: string; hint: string; tone: 'danger' | 'amber' | 'info' | 'green'; pulse?: boolean; onClick?: () => void;
+/**
+ * A count at the top of the panel. With `tab` it is also the tab for the list it counts
+ * (one control, not a count plus a tab); the open list gets a coloured bar underneath.
+ * `urgent` adds a red line, e.g. "2 critical" inside Waiting.
+ */
+function CountTile({ value, label, hint, tone, urgent, tab }: {
+  value: number;
+  label: string;
+  hint: string;
+  tone: 'amber' | 'info' | 'green';
+  urgent?: string | null;
+  tab?: { active: boolean; onClick: () => void };
 }): JSX.Element {
   const tones = {
-    danger: { num: 'text-red-600', label: 'text-red-700', dot: 'bg-red-500' },
-    amber:  { num: 'text-amber-600', label: 'text-amber-700', dot: 'bg-amber-500' },
-    info:   { num: 'text-blue-600', label: 'text-blue-700', dot: 'bg-blue-500' },
-    green:  { num: 'text-emerald-600', label: 'text-emerald-700', dot: 'bg-emerald-500' },
+    amber: { num: 'text-amber-600', label: 'text-amber-700', dot: 'bg-amber-500', bar: 'shadow-[inset_0_-3px_0_0_#f59e0b]' },
+    info:  { num: 'text-blue-600', label: 'text-blue-700', dot: 'bg-blue-500', bar: 'shadow-[inset_0_-3px_0_0_#3b82f6]' },
+    green: { num: 'text-emerald-600', label: 'text-emerald-700', dot: 'bg-emerald-500', bar: '' },
   };
-  const t = tones[tone] ?? tones['green']!;
+  const t = tones[tone];
   const body = (
     <>
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${t.dot} ${pulse ? 'animate-pulse' : ''} shadow-sm`} />
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${t.dot}`} />
+        <span className={`text-[12px] font-semibold ${t.label}`}>{label}</span>
+      </span>
       <span className={`font-mono text-xl font-bold leading-none tabular-nums tracking-tight sm:text-2xl ${t.num}`}>{value}</span>
-      <span className={`text-[12px] font-semibold ${t.label}`}>{label}</span>
+      {urgent && (
+        <span className="flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700 ring-1 ring-inset ring-red-200">
+          <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
+          {urgent}
+        </span>
+      )}
     </>
   );
-  const base = 'flex flex-col items-center justify-center gap-1.5 bg-white p-3 sm:py-4';
-  if (!onClick) {
-    return <div className={base} title={hint} aria-label={`${value} ${label}: ${hint}`}>{body}</div>;
+  const base = 'flex flex-col items-center justify-center gap-1.5 p-3 sm:py-4';
+  const spoken = `${value} ${label}${urgent ? `, ${urgent}` : ''}: ${hint}`;
+  if (!tab) {
+    return <div className={`${base} bg-slate-50/80`} title={hint} aria-label={spoken}>{body}</div>;
   }
   return (
     <button
       type="button"
-      onClick={onClick}
-      title={hint}
-      aria-label={`${value} ${label}: ${hint}. Show list`}
-      className={`${base} transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50`}
-    >
-      {body}
-    </button>
-  );
-}
-
-/** Waiting / Responding switch at the top of the panel. */
-function ListTab({ active, onClick, count, tone, children }: {
-  active: boolean; onClick: () => void; count: number; tone: 'amber' | 'info'; children: ReactNode;
-}): JSX.Element {
-  const badge = tone === 'amber' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700';
-  return (
-    <button
-      type="button"
       role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold transition-all ${FOCUS_RING} ${
-        active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+      aria-selected={tab.active}
+      aria-controls="dispatch-list-panel"
+      onClick={tab.onClick}
+      title={hint}
+      aria-label={spoken}
+      className={`${base} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50 ${
+        tab.active ? `bg-white ${t.bar}` : 'bg-white/60 opacity-75 hover:bg-white hover:opacity-100'
       }`}
     >
-      {children}
-      {count > 0 && <span className={`rounded-full px-1.5 text-[11px] leading-5 tabular-nums ${badge}`}>{count}</span>}
+      {body}
     </button>
   );
 }
@@ -745,7 +756,7 @@ function QueueRow({ incident, selected, onSelect }: { incident: IncidentListItem
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <span className="flex shrink-0 items-center gap-1.5">
-            <StatusChip status={incident.status} />
+            <StatusChip status={incident.status} plain />
             {incident.report_channel === 'SMS' && <SmsChannelBadge />}
           </span>
           <span className="truncate text-[12px] text-slate-500">
@@ -772,45 +783,23 @@ function LifecycleStepper({ status }: { status: string }): JSX.Element {
           <div key={step.label} role="listitem" aria-current={isCurrent ? 'step' : undefined} className="flex min-w-0 flex-1 flex-col items-center">
             <div className="flex w-full items-center" aria-hidden="true">
               <span className={`h-0.5 flex-1 transition-colors duration-500 ${i === 0 ? 'opacity-0' : done ? 'bg-emerald-500' : 'bg-slate-200'}`} />
-              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold transition-all duration-500 ${
-                done ? 'bg-emerald-500 text-white shadow-sm' : isCurrent ? 'bg-white ring-2 ring-emerald-500 text-emerald-600 scale-110 shadow-sm' : 'bg-slate-100 text-slate-400'
+              {/* A picture per step, filled once reached: the label isn't the only clue. */}
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all duration-500 ${
+                done ? 'bg-emerald-500 text-white shadow-sm' : isCurrent ? 'bg-white ring-2 ring-emerald-500 text-emerald-600 shadow-sm' : 'bg-slate-100 text-slate-400'
               }`}>
-                {done ? <CheckCircle2 size={12} strokeWidth={3} /> : i + 1}
+                <step.Icon size={15} strokeWidth={done ? 2.5 : 2} />
               </span>
               <span className={`h-0.5 flex-1 transition-colors duration-500 ${i === STEPS.length - 1 ? 'opacity-0' : current > stepIdx ? 'bg-emerald-500' : 'bg-slate-200'}`} />
             </div>
-            <span aria-hidden="true" className={`mt-2 max-w-full truncate text-[10px] font-semibold uppercase tracking-wider transition-colors duration-300 ${
-              done || isCurrent ? 'text-slate-700' : 'text-slate-400'
+            <span className={`mt-1.5 max-w-full truncate text-xs font-semibold transition-colors duration-300 ${
+              done || isCurrent ? 'text-slate-800' : 'text-slate-400'
             }`}>
               {step.label}
+              <span className="sr-only">{done ? ' (done)' : isCurrent ? ' (next)' : ''}</span>
             </span>
           </div>
         );
       })}
-    </div>
-  );
-}
-
-// ─── Route points ────────────────────────────────────────────────────────────
-
-function RoutePoints({ sceneAddress, unitLabel, destination }: { sceneAddress: string; unitLabel: string | null; destination: string | null; }): JSX.Element {
-  const points = [
-    { color: 'bg-emerald-500', ring: 'ring-emerald-100', label: 'Incident Scene', value: sceneAddress },
-    { color: 'bg-blue-500', ring: 'ring-blue-100', label: 'Assigned Unit', value: unitLabel ?? 'Not yet dispatched' },
-    { color: 'bg-slate-400', ring: 'ring-slate-100', label: 'Destination', value: destination ?? 'To be determined' },
-  ];
-  return (
-    <div className="relative pl-2 py-1">
-      {points.map((p, i) => (
-        <div key={p.label} className="group relative flex gap-4 pb-5 last:pb-0">
-          {i < points.length - 1 && <span className="absolute left-[5px] top-5 h-[calc(100%-8px)] w-0.5 rounded-full bg-slate-200" />}
-          <span className={`relative z-10 mt-1 h-3 w-3 shrink-0 rounded-full ${p.color} ring-4 ${p.ring} transition-transform group-hover:scale-110`} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{p.label}</p>
-            <p className="mt-0.5 truncate text-[13px] font-medium text-slate-800">{p.value}</p>
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -823,7 +812,6 @@ function DispatchDetail({
   incidentId: string; onDispatched: () => void; trackedDispatchId: string | null; followUnit: boolean; onToggleFollow: () => void; onFit: () => void;
 }): JSX.Element {
   const { data: incident, isLoading } = useIncident(incidentId);
-  const [tab, setTab] = useState<'dispatch' | 'route'>('dispatch');
   // Which incident the "Dispatch another unit" panel is open for; selecting another closes it.
   const [addingUnitFor, setAddingUnitFor] = useState<string | null>(null);
   // Keeps the dispatch panel open while its units go out one by one (the first one
@@ -840,7 +828,7 @@ function DispatchDetail({
   useEffect(() => {
     if (!incident) return;
     if (formWasOpen.current && !formOpen && !sendingUnits && activeNow > 0) {
-      setDispatchIssue((issue) => issue ?? 'Someone else dispatched a unit to this incident while you had it open, so nothing was sent from here. Check the unit below; use “Dispatch another unit” only if the incident needs more help.');
+      setDispatchIssue((issue) => issue ?? 'Someone else dispatched a unit to this incident while you had it open, so nothing was sent from here. Check the unit below; use “Send another unit” only if the incident needs more help.');
     }
     formWasOpen.current = formOpen && !sendingUnits;
   }, [incident, formOpen, sendingUnits, activeNow]);
@@ -866,25 +854,23 @@ function DispatchDetail({
   // A recalled or declined only unit sends the incident back to DISPATCH_PENDING:
   // show the dispatch form again, not a tracking card with nothing on it.
   const showTracking = hasDispatch && !sendingUnits && !(dispatchable && activeUnits === 0);
-  const unitLabel = phase === 'accepted' ? 'Unit accepted — tracking live' : phase === 'awaiting' ? 'Awaiting crew acceptance' : phase === 'closed' ? 'No active unit' : null;
+  const affected = formatAffectedCount(incident.hazard_flags, incident.number_of_patients);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white/60">
       {/* Header */}
       <div className="flex items-start gap-4 border-b border-slate-200/60 bg-white/80 px-5 py-5 backdrop-blur-sm">
-        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm ${
-          incident.priority === 'CRITICAL' ? 'bg-red-50 text-red-600 border border-red-100'
-          : incident.priority === 'HIGH' ? 'bg-orange-50 text-orange-600 border border-orange-100'
-          : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm ${
+          PRIORITY_ICON_BOX[incident.priority] ?? 'border-slate-200 bg-slate-50 text-slate-600'
         }`}>
           <Icon size={20} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
           <h2 className="truncate text-[16px] font-bold text-slate-900 leading-tight">{titleCase(incident.category)}</h2>
           <p className="font-mono text-[12px] font-medium text-slate-500 mt-1">{incident.public_reference}</p>
+          {/* Status is the progress bar below; the header says what, where and how many. */}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <PriorityBadge priority={incident.priority} />
-            <StatusChip status={incident.status} />
             {incident.report_channel === 'SMS' && <SmsChannelBadge />}
             {activeUnits > 0 && (
               <Badge variant="blue">
@@ -892,6 +878,16 @@ function DispatchDetail({
               </Badge>
             )}
           </div>
+          <p className="mt-2.5 flex items-start gap-1.5 text-[13px] font-medium leading-snug text-slate-700">
+            <MapPin size={15} className="mt-px shrink-0 text-emerald-600" aria-hidden="true" />
+            <span className="min-w-0">{address}</span>
+          </p>
+          {affected && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-slate-700">
+              <Users size={15} className="shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>Affected: <strong className="text-slate-900">{affected}</strong></span>
+            </p>
+          )}
           {incident.report_channel === 'SMS' && (
             <p className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-900">
               {SMS_CHANNEL_HINT}
@@ -913,35 +909,14 @@ function DispatchDetail({
         </Link>
       </div>
 
-      {/* Tabs */}
-      <div role="tablist" aria-label="Incident views" className="flex gap-6 border-b border-slate-200/60 bg-white/80 px-6 backdrop-blur-sm">
-        <TabButton id="dispatch" active={tab === 'dispatch'} onClick={() => setTab('dispatch')}>Dispatch</TabButton>
-        <TabButton id="route" active={tab === 'route'} onClick={() => setTab('route')}>Location</TabButton>
-      </div>
-
       {/* Stepper */}
       <div className="border-b border-slate-200/60 bg-white px-4 pb-4 pt-5 shadow-[0_4px_12px_rgb(0,0,0,0.02)] sm:px-6 z-10">
         <LifecycleStepper status={incident.status} />
       </div>
 
-      {/* Body */}
-      <div role="tabpanel" id={`dispatch-tabpanel-${tab}`} aria-labelledby={`dispatch-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/50 p-5 scrollbar-thin">
-        {tab === 'route' ? (
-          <div className="space-y-4 animate-in fade-in duration-300">
-            <RoutePoints sceneAddress={address} unitLabel={unitLabel} destination={null} />
-            {formatAffectedCount(incident.hazard_flags, incident.number_of_patients) && (
-              <div className="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[13px] font-medium text-slate-600 shadow-sm">
-                <Users size={16} className="shrink-0 text-emerald-500" />
-                <span>Affected: <strong className="text-slate-900">{formatAffectedCount(incident.hazard_flags, incident.number_of_patients)}</strong></span>
-              </div>
-            )}
-          </div>
-        ) : (
+      {/* Body: the next step for this incident (take the call → send units → track them). */}
+      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/50 p-5 scrollbar-thin">
           <div className="animate-in fade-in duration-300">
-            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
-              <MapPin size={16} className="mt-0.5 shrink-0 text-emerald-500" />
-              <span className="text-[13px] font-medium text-slate-700 leading-relaxed">{address}</span>
-            </div>
             {showTracking ? (
               <div className="space-y-4">
                 {dispatchIssue && (
@@ -957,7 +932,7 @@ function DispatchDetail({
                 {addingUnit ? (
                   <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-[13px] font-bold text-slate-900">Dispatch another unit</p>
+                      <p className="text-[13px] font-bold text-slate-900">Send another unit</p>
                       <Button variant="secondary" size="sm" onClick={() => setAddingUnitFor(null)}>Cancel</Button>
                     </div>
                     {/* Closing this view keeps the tracking card; the incident status doesn't change. */}
@@ -969,7 +944,7 @@ function DispatchDetail({
                   </div>
                 ) : canAddUnit ? (
                   <Button variant="secondary" className="w-full" onClick={() => setAddingUnitFor(incident.id)}>
-                    <Truck size={16} aria-hidden="true" /> Dispatch another unit
+                    <Truck size={16} aria-hidden="true" /> Send another unit
                   </Button>
                 ) : null}
               </div>
@@ -984,86 +959,71 @@ function DispatchDetail({
               <PreDispatchActions incidentId={incident.id} reference={incident.public_reference} status={incident.status} />
             )}
           </div>
-        )}
       </div>
     </div>
   );
 }
 
-function TabButton({ id, active, onClick, children }: { id: string; active: boolean; onClick: () => void; children: ReactNode; }): JSX.Element {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`dispatch-tab-${id}`}
-      aria-selected={active}
-      aria-controls={`dispatch-tabpanel-${id}`}
-      onClick={onClick}
-      className={`relative -mb-px px-1 py-3.5 text-[13px] font-bold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50 ${
-        active ? 'text-emerald-600' : 'text-slate-500 hover:text-slate-800'
-      }`}
-    >
-      {children}
-      {active && <span className="absolute bottom-0 left-0 right-0 h-[3px] rounded-t-full bg-emerald-500" />}
-    </button>
-  );
-}
-
 // ─── Pre-dispatch lifecycle advance ──────────────────────────────────────────
 
-const STATUS_ADVANCE: Record<string, { to: string; label: string; question: string; done: string; step: number; hint: string }> = {
-  SUBMITTED: {
-    to: 'RECEIVED',
-    label: 'Mark as Received',
-    question: 'Mark this incident as received?',
-    done: 'Marked as received',
-    step: 1,
-    hint: 'New report. Confirm you have seen it.',
-  },
-  RECEIVED: {
-    to: 'ACKNOWLEDGED',
-    label: 'Acknowledge Incident',
-    question: 'Acknowledge this incident?',
-    done: 'Incident acknowledged',
-    step: 2,
-    hint: 'Acknowledge it to start choosing units.',
-  },
+/**
+ * "Take this call": Received and Acknowledged in one press. The server only allows
+ * SUBMITTED → RECEIVED → ACKNOWLEDGED, so these are two status changes in a row, each its
+ * own entry in the incident history (MOD-15 / MOD-46).
+ */
+const TAKE_CALL_STEPS: Record<string, readonly string[]> = {
+  SUBMITTED: ['RECEIVED', 'ACKNOWLEDGED'],
+  RECEIVED: ['ACKNOWLEDGED'],
 };
 
 function PreDispatchActions({ incidentId, reference, status }: { incidentId: string; reference: string; status: string }): JSX.Element {
   const update = useUpdateIncidentStatus();
-  const next = STATUS_ADVANCE[status] ?? null;
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const steps = TAKE_CALL_STEPS[status] ?? null;
 
-  async function advance() {
-    if (!next || update.isPending) return;
+  async function takeCall() {
+    if (!steps || working) return;
     const ok = await confirmAction({
-      title: next.question,
-      text: `${reference} moves to ${titleCase(next.to)}. This is recorded in the incident history.`,
-      confirmText: next.label,
+      title: 'Take this call?',
+      text: `${reference} is marked received and acknowledged, so you can choose units. Both go in the incident history.`,
+      confirmText: 'Take this call',
     });
     if (!ok) return;
+    setWorking(true);
+    setError(null);
+    let done = 0;
     try {
-      await update.mutateAsync({ id: incidentId, status: next.to });
-      void notify('success', { title: next.done, text: reference });
+      for (const to of steps) {
+        await update.mutateAsync({ id: incidentId, status: to });
+        done += 1;
+      }
+      void notify('success', { title: 'Call taken', text: `${reference}: choose units next.` });
     } catch (err) {
-      void notify('error', { title: 'Status not changed', text: (err as Error)?.message ?? 'Transition failed.' });
+      const reason = (err as Error)?.message ?? 'Status change failed.';
+      // Received went through and Acknowledged did not: the button stays, for the second step only.
+      const message = done > 0 ? `Marked received, but not acknowledged: ${reason} Press Take this call again.` : reason;
+      setError(message);
+      void notify('error', { title: done > 0 ? 'Call only half taken' : 'Call not taken', text: message });
+    } finally {
+      setWorking(false);
     }
   }
 
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      {next ? (
+      {steps ? (
         <div>
-          <p className="text-[12px] font-semibold text-slate-500">Step {next.step} of 2 before dispatch</p>
-          <p className="mt-0.5 text-[15px] font-bold text-slate-900">{next.hint}</p>
+          <p className="text-[15px] font-bold text-slate-900">New report</p>
+          <p className="mt-0.5 text-[13px] text-slate-600">Take the call to start choosing units.</p>
         </div>
       ) : (
         <p className="text-[14px] text-slate-700">No dispatch action for this status.</p>
       )}
-      {update.isError && <p className="text-[13px] font-semibold text-red-600">{(update.error as Error)?.message ?? 'Transition failed.'}</p>}
-      {next && (
-        <Button variant="primary" className="w-full shadow-md" loading={update.isPending} onClick={() => void advance()}>
-          {next.label}
+      {error && <p role="alert" className="text-[13px] font-semibold text-red-600">{error}</p>}
+      {steps && (
+        <Button variant="primary" className="h-12 w-full text-[15px] font-bold shadow-md" loading={working} onClick={() => void takeCall()}>
+          <PhoneCall size={16} aria-hidden="true" /> Take this call
         </Button>
       )}
     </div>
@@ -1091,8 +1051,8 @@ function RecommendationPanel({
   const [plan, setPlan] = useState<UnitSelectionPlan | null>(null);
   const [unitIds, setUnitIds] = useState<string[]>([]);
   const [crewByUnit, setCrewByUnit] = useState<Record<string, string[]>>({});
+  // The selected unit whose crew list is open (one at a time); null = all closed.
   const [crewTarget, setCrewTarget] = useState<string | null>(null);
-  const [showCrew, setShowCrew] = useState(false);
   const [notes, setNotes] = useState('');
   // The note is optional, so it stays folded away until asked for (or already has text).
   const [showNotes, setShowNotes] = useState(false);
@@ -1168,8 +1128,8 @@ function RecommendationPanel({
     setCrewByUnit((prev) => ({ ...prev, [id]: crew }));
   }
 
-  // Manual crew picks go to one selected unit; a responder rides one unit only.
-  const target = crewTarget && unitIds.includes(crewTarget) ? crewTarget : unitIds[0] ?? null;
+  // Manual crew picks go to the unit whose list is open; a responder rides one unit only.
+  const target = crewTarget && unitIds.includes(crewTarget) ? crewTarget : null;
   const crewIds = target ? crewByUnit[target] ?? [] : [];
   function toggleCrew(id: string) {
     if (!target) return;
@@ -1206,9 +1166,9 @@ function RecommendationPanel({
     if (!unitIds.length || sending) return;
     const count = unitIds.length;
     const ok = await confirmAction({
-      title: count > 1 ? `Dispatch ${count} units?` : `Dispatch ${unitLabel(unitIds[0]!)}?`,
+      title: count > 1 ? `Send ${count} units?` : `Send ${unitLabel(unitIds[0]!)}?`,
       html: dispatchSummaryHtml(),
-      confirmText: count > 1 ? `Authorize ${count} units` : 'Authorize dispatch',
+      confirmText: count > 1 ? `Yes, send ${count} units` : 'Yes, send',
       icon: 'warning',
     });
     if (!ok) return;
@@ -1244,19 +1204,19 @@ function RecommendationPanel({
       // Someone else sent a unit while this form was open. Nothing more goes out; the
       // plan is redone from fresh data so the next choice counts their unit too.
       const message = sent.length
-        ? `Dispatched ${sent.map(unitLabel).join(', ')}. Stopped there: ${overtaken}`
+        ? `Sent ${sent.map(unitLabel).join(', ')}. Stopped there: ${overtaken}`
         : overtaken;
       setPlan(null);
       setSeenActiveUnits(null);
       setError(message);
       onPartialDispatch?.(message);
-      void alertMessage({ icon: 'warning', title: 'Another unit was dispatched first', text: message });
+      void alertMessage({ icon: 'warning', title: 'Someone else sent a unit first', text: message });
       return;
     }
     if (!failure) {
       onDispatched();
       void notify('success', {
-        title: sent.length > 1 ? `${sent.length} units dispatched` : `${unitLabel(sent[0]!)} dispatched`,
+        title: sent.length > 1 ? `${sent.length} units sent` : `${unitLabel(sent[0]!)} sent`,
         text: `${sent.map(unitLabel).join(', ')} → ${ref}. Waiting for the crew to accept.`,
       });
       return;
@@ -1265,11 +1225,11 @@ function RecommendationPanel({
     setUnitIds((prev) => prev.filter((x) => !sent.includes(x)));
     setError(`${failure} — try another unit.`);
     if (sent.length) {
-      const message = `Dispatched ${sent.map(unitLabel).join(', ')}. Not dispatched — ${failure}. Use “Dispatch another unit” to send the rest.`;
+      const message = `Sent ${sent.map(unitLabel).join(', ')}. Not sent — ${failure}. Use “Send another unit” for the rest.`;
       onPartialDispatch?.(message);
-      void alertMessage({ icon: 'warning', title: 'Only some units were dispatched', text: message });
+      void alertMessage({ icon: 'warning', title: 'Only some units were sent', text: message });
     } else {
-      void alertMessage({ icon: 'error', title: 'Dispatch not sent', text: `${failure}. Choose another unit and try again.` });
+      void alertMessage({ icon: 'error', title: 'Unit not sent', text: `${failure}. Choose another unit and try again.` });
     }
   }
 
@@ -1328,54 +1288,11 @@ function RecommendationPanel({
             unitLabel={unitLabel}
             crewName={(id) => crewNames.get(id) ?? 'Responder'}
             homeCrewCount={(id) => units.get(id)?.crewIds.length ?? 0}
-          />
-        )}
-
-      {/* Crew picker (folded) */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden transition-all duration-300">
-        <button
-          type="button"
-          onClick={() => setShowCrew((v) => !v)}
-          aria-expanded={showCrew}
-          className={`flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/50 ${showCrew ? 'bg-slate-50 border-b border-slate-100' : 'hover:bg-slate-50'}`}
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <UserCheck size={14} aria-hidden="true" />
-            </div>
-            <span className="text-[13px] font-bold text-slate-900">Add or change crew</span>
-            <span className="text-[12px] font-medium text-slate-500">
-              {respondersLoading ? 'Loading…' : `${availableResponders.length} free`}
-            </span>
-          </div>
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-transform" aria-hidden="true">
-            {showCrew ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </div>
-        </button>
-
-        {showCrew && (
-          <div id="dispatch-crew-list" className="p-3 space-y-2 max-h-64 overflow-y-auto scrollbar-thin bg-slate-50/50">
-            {unitIds.length > 1 && target && (
-              <div role="group" aria-label="Add crew to unit" className="flex flex-wrap items-center gap-1.5 pb-1">
-                <span className="text-[12px] font-semibold text-slate-600">Crew for:</span>
-                {unitIds.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setCrewTarget(id)}
-                    aria-pressed={id === target}
-                    className={`min-h-9 rounded-full px-3 py-1 text-[12px] font-bold transition-colors ${FOCUS_RING} ${
-                      id === target ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {unitLabel(id)}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!target ? (
-              <p className="py-5 text-center text-[13px] font-medium text-slate-600">Choose a unit first.</p>
-            ) : respondersLoading ? (
+            editing={target}
+            onEdit={(id) => setCrewTarget((open) => (open === id ? null : id))}
+            picker={
+          <>
+            {respondersLoading ? (
               <div className="flex items-center justify-center gap-2 py-6 text-[12px] font-medium text-slate-500">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />
                 Loading availability…
@@ -1393,6 +1310,8 @@ function RecommendationPanel({
             ) : (
               availableResponders.map((r) => {
                 const selected = crewIds.includes(r.id);
+                // Picking someone already on another selected unit moves them here; say where they are.
+                const onUnit = selected ? null : Object.entries(crewByUnit).find(([u, c]) => u !== target && c.includes(r.id))?.[0] ?? null;
                 return (
                   <button
                     key={r.id}
@@ -1411,15 +1330,16 @@ function RecommendationPanel({
                     <div className="min-w-0 flex-1">
                       <p className={`truncate text-[13px] font-bold ${selected ? 'text-emerald-900' : 'text-slate-900'}`}>{r.full_name}</p>
                       {r.organization && <p className="truncate text-[12px] font-medium text-slate-500 mt-0.5">{r.organization.name}</p>}
+                      {onUnit && <p className="truncate text-[12px] font-semibold text-amber-700 mt-0.5">Now on {unitLabel(onUnit)}: picking moves them here</p>}
                     </div>
                   </button>
                 );
               })
             )}
-          </div>
+          </>
+            }
+          />
         )}
-      </div>
-
       </section>
 
       {/* ── Step 3: send ── */}
@@ -1459,9 +1379,9 @@ function RecommendationPanel({
           onClick={() => void authorize()}
         >
           <Siren size={16} aria-hidden="true" />
-          {unitIds.length > 1 ? `Authorize Dispatch (${unitIds.length} units)` : 'Authorize Dispatch'}
+          {unitIds.length === 0 ? 'Send units' : unitIds.length > 1 ? `Send ${unitIds.length} units` : `Send ${unitLabel(unitIds[0]!)}`}
         </Button>
-        {unitIds.length === 0 && <p className="text-center text-[12px] text-slate-500">Choose at least one unit to dispatch.</p>}
+        {unitIds.length === 0 && <p className="text-center text-[12px] text-slate-500">Choose at least one unit to send.</p>}
       </section>
     </div>
   );
@@ -1494,6 +1414,7 @@ function RecommendationRow({ rec, selected, onSelect }: { rec: ResourceRecommend
         ? { text: 'Has the needed skills', cls: 'text-emerald-700', Icon: CheckCircle2 }
         : { text: `Has ${matched} of ${required} needed skills`, cls: matched > 0 ? 'text-amber-700' : 'text-red-700', Icon: AlertTriangle };
   const distance = rec.distanceMeters == null ? 'Distance unknown' : `${km(rec.distanceMeters)} away`;
+  const TypeIcon = resourceTypeIcon(rec.resourceType);
 
   return (
     <button
@@ -1504,24 +1425,26 @@ function RecommendationRow({ rec, selected, onSelect }: { rec: ResourceRecommend
         selected ? 'border-emerald-500 bg-emerald-50 ring-1 ring-inset ring-emerald-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
       }`}
     >
-      {/* MOD-30: the rank number shows the suggested order; the score is not shown.
-          The reasons are under "Why these units?". */}
+      {/* The unit's picture (ambulance, boat, fire truck…). MOD-30: the suggested order is
+          said in words ("Best match", "2nd choice"); the score is not shown. Reasons are under
+          "Why these units?". */}
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold transition-colors ${
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors ${
           selected ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'
         }`}
-        aria-label={`Suggestion ${rec.rank}`}
       >
-        {rec.rank}
+        <TypeIcon size={20} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className={`text-[15px] font-bold tracking-tight ${selected ? 'text-emerald-900' : 'text-slate-900'}`}>
             {rec.callSign ?? rec.resourceName}
           </span>
-          {rec.rank === 1 && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-semibold text-amber-900">Best match</span>
-          )}
+          <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+            rec.rank === 1 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'
+          }`}>
+            {rankLabel(rec.rank)}
+          </span>
         </span>
         <span className="mt-0.5 block text-[13px] text-slate-600">
           {resourceTypeLabel(rec.resourceType)} · {distance}
@@ -1535,6 +1458,14 @@ function RecommendationRow({ rec, selected, onSelect }: { rec: ResourceRecommend
       <SelectMark selected={selected} />
     </button>
   );
+}
+
+/** Suggested order in words: "Best match", "2nd choice", "3rd choice"… */
+function rankLabel(rank: number): string {
+  if (rank === 1) return 'Best match';
+  const tens = rank % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : rank % 10 === 2 ? 'nd' : rank % 10 === 3 ? 'rd' : rank % 10 === 1 ? 'st' : 'th';
+  return `${rank}${suffix} choice`;
 }
 
 /** Round check on the right of a selectable row: filled when selected (shape + colour). */
@@ -1590,13 +1521,14 @@ function WhySuggested({ plan, ranked }: { plan: UnitSelectionPlan | null; ranked
 
 function FallbackUnits({ units, selectedIds, onToggle }: { units: { id: string; name: string; call_sign: string | null; resource_type: string; base_barangay: string | null }[]; selectedIds: string[]; onToggle: (id: string) => void; }): JSX.Element {
   if (units.length === 0) {
-    return <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-800">No units are free right now.</div>;
+    return <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-800">No unit is ready right now.</div>;
   }
   return (
     <div className="space-y-2">
-      <p className="text-[13px] text-slate-600">No suggestions for this report. Free units:</p>
+      <p className="text-[13px] text-slate-600">No suggestions for this report. Ready units:</p>
       {units.map((u) => {
         const selected = selectedIds.includes(u.id);
+        const TypeIcon = resourceTypeIcon(u.resource_type);
         return (
           <button
             key={u.id}
@@ -1607,7 +1539,7 @@ function FallbackUnits({ units, selectedIds, onToggle }: { units: { id: string; 
               selected ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
             }`}
           >
-            <Truck size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
+            <TypeIcon size={18} className="shrink-0 text-slate-500" aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] font-bold text-slate-900">{u.call_sign ?? u.name}</span>
               <span className="block text-[13px] text-slate-600">
@@ -1674,39 +1606,75 @@ function UnitsNeeded({ plan }: { plan: UnitSelectionPlan | null }): JSX.Element 
   );
 }
 
+/**
+ * Each selected unit with its crew and its own "Change crew" button; the free-crew list
+ * opens under that unit (one place to see and change crew, one unit at a time).
+ */
 function SelectedUnits({
-  unitIds, crewByUnit, unitLabel, crewName, homeCrewCount,
+  unitIds, crewByUnit, unitLabel, crewName, homeCrewCount, editing, onEdit, picker,
 }: {
   unitIds: string[];
   crewByUnit: Record<string, string[]>;
   unitLabel: (id: string) => string;
   crewName: (id: string) => string;
   homeCrewCount: (id: string) => number;
+  /** The unit whose crew list is open. */
+  editing: string | null;
+  onEdit: (id: string) => void;
+  /** The free-crew list, shown under the unit being edited. */
+  picker: ReactNode;
 }): JSX.Element {
   return (
     <ul className="space-y-2" aria-label={`${unitIds.length} selected unit${unitIds.length === 1 ? '' : 's'}`}>
       {unitIds.map((id) => {
         const crew = crewByUnit[id] ?? [];
+        const open = editing === id;
         return (
           <li
             key={id}
-            className={`flex items-start gap-3 rounded-xl border px-3.5 py-2.5 ${crew.length ? 'border-slate-200 bg-white' : 'border-amber-300 bg-amber-50'}`}
+            className={`overflow-hidden rounded-xl border ${
+              open ? 'border-emerald-400 bg-white' : crew.length ? 'border-slate-200 bg-white' : 'border-amber-300 bg-amber-50'
+            }`}
           >
-            {crew.length ? (
-              <Users size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
-            ) : (
-              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
-            )}
-            <div className="min-w-0">
-              <p className="text-[14px] font-bold text-slate-900">{unitLabel(id)}</p>
-              {crew.length > 0 ? (
-                <p className="text-[13px] text-slate-700">{crew.map(crewName).join(', ')}</p>
+            <div className="flex items-start gap-3 px-3.5 py-2.5">
+              {crew.length ? (
+                <Users size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
               ) : (
-                <p className="text-[13px] font-medium text-amber-900">
-                  {homeCrewCount(id) > 0 ? 'Usual crew is off duty.' : 'No crew yet.'} Add crew so the unit gets the alert.
-                </p>
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
               )}
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold text-slate-900">{unitLabel(id)}</p>
+                {crew.length > 0 ? (
+                  <p className="text-[13px] text-slate-700">{crew.map(crewName).join(', ')}</p>
+                ) : (
+                  <p className="text-[13px] font-medium text-amber-900">
+                    {homeCrewCount(id) > 0 ? 'Usual crew is off duty.' : 'No crew yet.'} Add crew so the unit gets the alert.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onEdit(id)}
+                aria-expanded={open}
+                aria-controls={`dispatch-crew-${id}`}
+                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-bold transition-colors ${FOCUS_RING} ${
+                  open ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-white text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-50'
+                }`}
+              >
+                {open ? <CheckCircle2 size={14} aria-hidden="true" /> : <UserCheck size={14} aria-hidden="true" />}
+                {open ? 'Done' : crew.length ? 'Change crew' : 'Add crew'}
+              </button>
             </div>
+            {open && (
+              <div
+                id={`dispatch-crew-${id}`}
+                role="group"
+                aria-label={`Crew for ${unitLabel(id)}`}
+                className="max-h-64 space-y-2 overflow-y-auto border-t border-slate-100 bg-slate-50/60 p-3 scrollbar-thin"
+              >
+                {picker}
+              </div>
+            )}
           </li>
         );
       })}

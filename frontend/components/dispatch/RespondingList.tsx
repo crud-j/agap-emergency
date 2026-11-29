@@ -1,17 +1,20 @@
 'use client';
 
 import type { JSX } from 'react';
-import { Radio, Truck } from 'lucide-react';
+import { Radio } from 'lucide-react';
 import { StatusChip } from '@/components/ui';
 import { LegChip } from '@/components/map/LegChip';
 import type { LegChip as LegChipData } from '@/features/map/live-tracking';
 import type { IncidentListItem } from '@/features/incidents/api';
 import { categoryIcon, priorityLabel, timeAgo, titleCase } from '@/lib/incident-format';
+import { resourceTypeIcon } from '@/features/resources/resource-type';
 
 /** One unit with a live position on a responding incident. */
 export interface RespondingUnit {
   key: string;
   label: string;
+  /** resource_type, for the unit's picture (ambulance, boat, fire truck…). */
+  type: string | null;
   chip: LegChipData;
 }
 
@@ -87,7 +90,7 @@ export function RespondingList({
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <StatusChip status={inc.status} />
+                  <StatusChip status={inc.status} plain />
                   <span className="truncate text-[12px] text-slate-500">
                     <span className="font-mono">{inc.public_reference}</span> · {timeAgo(inc.submitted_at)}
                   </span>
@@ -95,15 +98,18 @@ export function RespondingList({
                 {/* Units with a live position; one that hasn't sent a GPS fix yet isn't listed. */}
                 <ul className="mt-2 flex flex-col gap-1" aria-label="Units">
                   {units.length === 0 ? (
-                    <li className="text-[12px] text-slate-500">Waiting for the crew’s first position</li>
+                    <li className="text-[12px] text-slate-500">Waiting for the crew’s GPS</li>
                   ) : (
-                    units.map((u) => (
+                    units.map((u) => {
+                      const TypeIcon = resourceTypeIcon(u.type);
+                      return (
                       <li key={u.key} className="flex min-w-0 items-center gap-2">
-                        <Truck size={12} className="shrink-0 text-slate-400" aria-hidden="true" />
+                        <TypeIcon size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
                         <span className="shrink-0 text-[12px] font-semibold text-slate-800">{u.label}</span>
                         <LegChip chip={u.chip} />
                       </li>
-                    ))
+                      );
+                    })
                   )}
                 </ul>
               </div>

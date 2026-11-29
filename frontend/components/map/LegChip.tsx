@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { Hospital, MapPin } from 'lucide-react';
 import type { TransportLeg } from '@agap/shared';
 import type { LegChip as LegChipData } from '@/features/map/live-tracking';
 
@@ -17,7 +18,7 @@ export function LegChip({ chip, tone = 'light' }: { chip: LegChipData; tone?: 'l
   const color = LEG_COLORS[chip.leg];
   return (
     <span
-      className={`inline-flex max-w-[260px] items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+      className={`inline-flex max-w-[260px] items-center gap-1 truncate rounded-full border px-2 py-0.5 text-xs font-semibold ${
         tone === 'dark' ? 'text-white' : ''
       }`}
       style={{
@@ -27,11 +28,12 @@ export function LegChip({ chip, tone = 'light' }: { chip: LegChipData; tone?: 'l
       }}
       title={chip.label}
     >
-      <span
-        className="h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ background: chip.leg === 'TO_SCENE' ? color : 'transparent', border: `1.5px solid ${tone === 'dark' ? '#fff' : color}` }}
-        aria-hidden
-      />
+      {/* A pin for the scene leg, a hospital for the hospital legs: the word isn't the only clue. */}
+      {chip.leg === 'TO_SCENE' ? (
+        <MapPin size={12} className="shrink-0" aria-hidden="true" />
+      ) : (
+        <Hospital size={12} className="shrink-0" aria-hidden="true" />
+      )}
       <span className="truncate">{chip.label}</span>
     </span>
   );

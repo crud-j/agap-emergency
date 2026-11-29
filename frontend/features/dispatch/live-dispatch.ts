@@ -16,7 +16,7 @@ export function initialPanelTab(tabParam: string | null, role: string | null | u
 
 /**
  * Whether "New incident" alerts pop up. Dispatcher only: a Supervisor watching the
- * map isn't pulled into the queue (they see the Immediate/Waiting counts, and
+ * map isn't pulled into the queue (they see the Waiting count and its critical line, and
  * Escalations flags what needs them). False while the role is unknown, so a
  * Supervisor never gets an alert before sign-in state loads.
  */

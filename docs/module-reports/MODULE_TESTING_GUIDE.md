@@ -185,7 +185,7 @@ Run this once first. Most of the per-module checks below reuse it.
 1. 📱 **Phone A** (citizen@demo.agap): **Home** → hold **SOS** for 3 s → pick a type → answer the questions → take a photo → confirm the location → send. Note the `INC-…` reference. *(MOD-06, 09, 10, 11, 12, 14)*
 2. 🖥️ **Browser 1** (dispatcher1): the incident appears in **Incident Queue**, **Live Map** and **Dashboard** with no refresh. *(MOD-19, 20, 21, 22)*
 3. 🖥️ **Triage**: select the incident → **Mark Received** → **Acknowledged** → **Assessed**. Check the recommended priority and **Possible duplicates**. *(MOD-15, 23, 24, 25)*
-4. 🖥️ **Dispatch**: select the incident → review the ranked units → pick one → add crew `responder1` → **Authorize Dispatch**. *(MOD-28, 29, 30)*
+4. 🖥️ **Dispatch**: select the incident → review the ranked units → pick one → **Change crew** → `responder1` → **Send**. *(MOD-28, 29, 30)*
 5. 📱 **Phone B** (responder1): the assignment push, or **Missions** → the assignment → **Accept** → **En Route** → **On Scene** → **Patient Assessment** → **Transporting** → pick a hospital → **Arrived at hospital** → resolve. *(MOD-13, 18, 27, 31, 36, 39, 42)*
 6. 📱 **Phone A**: the **Tracking** screen shows the status, the ETA and the unit marker updating live. *(MOD-41, 42)*
 7. 🖥️ Incident drawer → **Refer to hospital** → sign in as `receiving@…` in Browser 2 → **Acknowledge**. *(MOD-37, 38)*
@@ -520,12 +520,12 @@ Run this once first. Most of the per-module checks below reuse it.
 **Sign in as:** 🖥️ dispatcher1 · 📱 responder1, responder3
 **Go to:** 🖥️ **Dispatch** → select the incident · **Fleet & Units** · **Activity Log** (supervisor) · 📱 **Missions**
 
-1. 🖥️ Pick a unit, add crew, click **Authorize Dispatch**. The Activity Log records it.
+1. 🖥️ Pick a unit, add crew, click **Send**. The Activity Log records it.
 2. 📱 The crew's phone gets the push. 🖥️ The unit shows **Dispatched** on **Fleet & Units**.
-3. **Second unit.** 🖥️ On a Fire incident already dispatched to ALPHA-1 (with responder1), open it in **Dispatch**. The header shows "1 unit". Click **Dispatch another unit** under the tracking card, pick CHARLIE-1 (BFP) with responder3 as crew, then **Authorize Dispatch**. The panel closes, the tracking card stays and lists both units, and the header shows "2 units". The incident status does not change. 📱 Both crews get the assignment push.
+3. **Second unit.** 🖥️ On a Fire incident already dispatched to ALPHA-1 (with responder1), open it in **Dispatch**. The header shows "1 unit". Click **Send another unit** under the tracking card, pick CHARLIE-1 (BFP) with responder3 as crew, then **Send**. The panel closes, the tracking card stays and lists both units, and the header shows "2 units". The incident status does not change. 📱 Both crews get the assignment push.
 4. 🖥️ Try to add responder1 as crew of the second unit. It is refused ("RESPONDER_ALREADY_ON_INCIDENT"). ALPHA-1 can't be picked again (it is no longer available).
 5. 🖥️ The incident's **Timeline** shows "Additional unit CHARLIE-1 dispatched". **Activity Log** has two `DISPATCH` rows; the second has `additionalUnit: true`.
-6. 🖥️ A Resolved or Closed incident has no **Dispatch another unit** button.
+6. 🖥️ A Resolved or Closed incident has no **Send another unit** button.
 
 **Not built yet:** reassigning or cancelling a dispatch, adding or removing crew after dispatch, the responder **Decline** button. The backend routes exist but no screen uses them.
 
