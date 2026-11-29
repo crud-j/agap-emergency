@@ -737,12 +737,14 @@ How it works: 30 s after an incident is sent, the system checks whether it moved
 7. 🔌 Unlock and MFA reset have **no web button**. To have a locked account to unlock, enter a wrong password 5 times. `POST /v1/administration/users/:id/unlock` with a reason under 10 characters is refused; a valid reason works and creates an `ACCOUNT_UNLOCKED` audit row.
 8. **Forgot password (staff).** 🖥️ Browser 2, signed out: **Forgot password?** → enter `dispatcher1@mdrrmo.bocaue.gov.ph` → **Ask for a temporary password**. It says "Request sent". Do it again, and with an email that doesn't exist: the same message every time.
 9. 🖥️ (admin) The bell shows "Password reset request". The dashboard tile **Password reset requests** shows 1, and **Users & Accounts** shows the request at the top (only one, even after asking twice).
-10. 🖥️ (admin) **Give temporary password** → choose how you confirmed it was them → tick "I am sure…" → **Make temporary password**. If the admin hasn't signed in for 15 minutes, the password prompt opens first; enter it and press again. The password is shown once, with **Copy**. Close the dialog: the request is gone.
+10. 🖥️ (admin) **Give temporary password** → choose how you confirmed it was them → tick "I am sure…" → **Make temporary password**. If the admin hasn't signed in for 15 minutes, the password prompt opens first; enter it and press again. The password is shown once, with **Copy**. It says it works for 24 hours and until when. Close the dialog: the request is gone.
 11. 🖥️ Browser 2: sign in as dispatcher1 with the temporary password. You go straight to **Change password**; nothing else opens until you choose a new one. The old password no longer works, and dispatcher1's other sign-ins were ended.
 12. 🖥️ (admin) Ask again from Browser 2, then **Close request** → "They remembered their password". The request is gone and dispatcher1's password is unchanged. **Activity Log** has a row for each request, the temporary password (with the reason) and the close.
 13. 🖥️ (admin) The key button on a staff row in **Users & Accounts** gives a temporary password without a request. Citizen rows and your own row have no key button.
 
-**Not built yet:** web buttons for unlock and MFA reset; a "create user" screen. A temporary password does not expire on its own; it stops working once it is changed.
+14. **24-hour limit.** 🗄️ Make a temporary password, then move its `TEMPORARY_PASSWORD_ISSUED` row in `account_lifecycle_events` back 25 hours (`UPDATE account_lifecycle_events SET occurred_at = now() - interval '25 hours' WHERE ...`). 🖥️ Signing in with it now says "This temporary password has expired… Ask your System Administrator for a new one", and **Activity Log** shows `LOGIN_FAILED` with `TEMPORARY_PASSWORD_EXPIRED`. A wrong password on that account still shows the usual message. The dialog in step 10 shows the time it stops working.
+
+**Not built yet:** web buttons for unlock and MFA reset; a "create user" screen.
 
 ### Cluster I — Analytics, Intelligence, and Surge
 

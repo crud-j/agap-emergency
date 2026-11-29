@@ -24,6 +24,12 @@ import {
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { isAccountBlocked } from './account-status';
+import {
+  isTemporaryPasswordExpired,
+  TEMPORARY_PASSWORD_EXPIRED,
+  TEMPORARY_PASSWORD_ISSUED,
+  temporaryPasswordExpiredError,
+} from './temporary-password';
 import { AuthRequestContext } from './request-context';
 import { SessionRevocationService } from './sessions/session-revocation.service';
 import { LOCKOUT_RESET, LoginLockoutService } from './lockout/login-lockout.service';
@@ -149,6 +155,21 @@ export class AuthService {
           423,
         );
       }
+    }
+
+    // An administrator's temporary password works for 24 h (MOD-49). Like the lock, this is
+    // only disclosed once the password is right.
+    if (!failure && user && (await this.temporaryPasswordExpired(user))) {
+      void this.audit.log({
+        action: AuditAction.LOGIN_FAILED,
+        entityType: 'user',
+        entityId: user.id,
+        moduleId: 'MOD-01',
+        newValues: { reason: TEMPORARY_PASSWORD_EXPIRED, method: 'password' },
+        ipAddress: ctx.ipAddress,
+        userAgent: ctx.userAgent,
+      });
+      throw temporaryPasswordExpiredError();
     }
 
     if (failure || !user) {
@@ -792,6 +813,17 @@ export class AuthService {
     return { message: 'Password reset successful' };
   }
 
+  /** The current password is an administrator's temporary one, issued over 24 h ago. */
+  private async temporaryPasswordExpired(user: { id: string; must_change_password: boolean; password_changed_at: Date | null }): Promise<boolean> {
+    if (!user.must_change_password || user.password_changed_at) return false;
+    const issued = await this.prisma.account_lifecycle_events.findFirst({
+      where: { user_id: user.id, event_type: TEMPORARY_PASSWORD_ISSUED },
+      orderBy: { occurred_at: 'desc' },
+      select: { occurred_at: true },
+    });
+    return isTemporaryPasswordExpired(user, issued?.occurred_at);
+  }
+
   async changePassword(userId: string, dto: ChangePasswordDto, currentSessionId?: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
@@ -801,6 +833,8 @@ export class AuthService {
 
     const valid = await this.comparePassword(dto.currentPassword, user.password_hash);
     if (!valid) throw new BadRequestException('Current password is incorrect');
+    // A session opened with the temporary password can't swap it once it has expired.
+    if (await this.temporaryPasswordExpired(user)) throw temporaryPasswordExpiredError();
 
     assertPasswordPolicy(dto.newPassword, { email: user.email, name: user.full_name });
     const passwordHash = await this.hashPassword(dto.newPassword);

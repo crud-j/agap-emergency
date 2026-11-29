@@ -105,7 +105,7 @@ export const en = {
     backupContinue: 'Continue to the console',
     forgotHeading: 'Forgot your password?',
     forgotBody:
-      'A System Administrator resets staff passwords. Enter your work email and they will contact you, make sure it is you, and give you a temporary password. You choose a new one when you sign in.',
+      'A System Administrator resets staff passwords. Enter your work email and they will contact you, make sure it is you, and give you a temporary password. It works for 24 hours, and you choose a new one when you sign in.',
     forgotPasskeyHint: 'Have a passkey on this device? Go back and choose "Sign in with a passkey". No password needed.',
     forgotEmailLabel: 'Work email',
     forgotSubmit: 'Ask for a temporary password',
@@ -596,7 +596,7 @@ export const fil: typeof en = {
     backupContinue: 'Magpatuloy sa console',
     forgotHeading: 'Nakalimutan ang password?',
     forgotBody:
-      'Ang System Administrator ang nagre-reset ng password ng staff. Ilagay ang iyong work email at kokontakin ka nila, titiyakin na ikaw nga, at bibigyan ka ng pansamantalang password. Pipili ka ng bago pag nag-sign in ka.',
+      'Ang System Administrator ang nagre-reset ng password ng staff. Ilagay ang iyong work email at kokontakin ka nila, titiyakin na ikaw nga, at bibigyan ka ng pansamantalang password. Gagana ito nang 24 oras, at pipili ka ng bago pag nag-sign in ka.',
     forgotPasskeyHint: 'May passkey ka sa device na ito? Bumalik at piliin ang "Mag-sign in gamit ang passkey". Hindi na kailangan ng password.',
     forgotEmailLabel: 'Work email',
     forgotSubmit: 'Humingi ng pansamantalang password',

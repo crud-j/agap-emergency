@@ -104,6 +104,7 @@ export function makeFakePrisma() {
     backupCodes: [] as Row[],
     trusted: [] as Row[],
     passkeys: [] as Row[],
+    lifecycle: [] as Row[],
   };
   const users = table(db.users, 'u');
   const sessions = table(db.sessions, 's', { is_revoked: false });
@@ -131,7 +132,8 @@ export function makeFakePrisma() {
     user_backup_codes: table(db.backupCodes, 'bc', { used_at: null }),
     trusted_devices: table(db.trusted, 'td', { revoked_at: null, last_used_at: null }),
     webauthn_credentials: table(db.passkeys, 'pk', { is_active: true }),
-    account_lifecycle_events: { create: jest.fn(async () => ({})) },
+    // Stored, so the temporary-password expiry reads what the admin flow wrote.
+    account_lifecycle_events: table(db.lifecycle, 'le'),
     $transaction: jest.fn(async (arg: any) => (typeof arg === 'function' ? arg(prisma) : Promise.all(arg))),
   };
   return prisma;
@@ -145,6 +147,7 @@ export function resetFakePrisma(prisma: any) {
   prisma.db.backupCodes.length = 0;
   prisma.db.trusted.length = 0;
   prisma.db.passkeys.length = 0;
+  prisma.db.lifecycle.length = 0;
 }
 
 /**

@@ -257,10 +257,11 @@ export function dismissPasswordResetRequest(userId: string, reason: string): Pro
 }
 
 /**
- * New one-time password; the person must change it at their next sign-in. Shown once:
- * the server keeps only its hash. Needs a recent sign-in (STEP_UP_REQUIRED otherwise).
+ * New one-time password; the person must change it at their next sign-in, within 24 hours
+ * (`expiresAt`). Shown once: the server keeps only its hash. Needs a recent sign-in
+ * (STEP_UP_REQUIRED otherwise).
  */
-export function issueTemporaryPassword(userId: string, reason: string): Promise<{ temporaryPassword: string }> {
+export function issueTemporaryPassword(userId: string, reason: string): Promise<{ temporaryPassword: string; expiresAt: string }> {
   return api.post(`/administration/users/${userId}/temporary-password`, { reason }, getToken());
 }
 

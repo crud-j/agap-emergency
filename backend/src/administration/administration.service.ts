@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from '../common/prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { AuditAction } from '@agap/shared';
+import { TEMPORARY_PASSWORD_ISSUED, TEMPORARY_PASSWORD_TTL_MS } from '../auth/temporary-password';
 import { AuditService } from '../audit/audit.service';
 import { SessionRevocationService } from '../auth/sessions/session-revocation.service';
 import { AuthService } from '../auth/auth.service';
@@ -140,7 +141,7 @@ export class AdministrationService {
       const ids = await this.sessions.revokeAllForUser(tx, userId);
       await this.trustedDevices.revokeAllForUser(tx, userId);
       await tx.account_lifecycle_events.create({
-        data: { user_id: userId, event_type: 'TEMPORARY_PASSWORD_ISSUED', performed_by_id: actorId, reason: body.reason },
+        data: { user_id: userId, event_type: TEMPORARY_PASSWORD_ISSUED, performed_by_id: actorId, reason: body.reason },
       });
       await this.audit.logInTransaction(tx, {
         action: AuditAction.PASSWORD_CHANGE,
@@ -153,7 +154,8 @@ export class AdministrationService {
       return ids;
     });
     await this.sessions.markRevoked(revokedIds);
-    return { temporaryPassword };
+    // It stops working after 24 h (auth/temporary-password.ts); the dialog says until when.
+    return { temporaryPassword, expiresAt: new Date(Date.now() + TEMPORARY_PASSWORD_TTL_MS).toISOString() };
   }
 
   async resetMfa(userId: string, body: { reason: string }, actorId: string) {

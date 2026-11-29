@@ -4,12 +4,13 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isAccountBlocked } from '../auth/account-status';
+import { TEMPORARY_PASSWORD_ISSUED } from '../auth/temporary-password';
 
 /** account_lifecycle_events.event_type values for the staff reset request (MOD-49). */
 export const RESET_REQUESTED = 'PASSWORD_RESET_REQUESTED';
 export const RESET_DISMISSED = 'PASSWORD_RESET_REQUEST_DISMISSED';
 /** Written by AdministrationService.issueTemporaryPassword: answers the request. */
-export const TEMPORARY_PASSWORD_ISSUED = 'TEMPORARY_PASSWORD_ISSUED';
+export { TEMPORARY_PASSWORD_ISSUED };
 
 /** A request nobody answered drops off the list after this; the person can ask again. */
 export const REQUEST_OPEN_MS = 7 * 24 * 60 * 60 * 1000;

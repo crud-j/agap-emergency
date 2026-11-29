@@ -126,12 +126,14 @@ export function TemporaryPasswordDialog({ target, onClose }: { target: Temporary
   const [confirmed, setConfirmed] = useState(false);
   const [how, setHow] = useState<string>(CONFIRMED_BY[1].value);
   const [password, setPassword] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function close() {
     // Forget the password as soon as the dialog closes; it is never shown again.
     setPassword(null);
+    setExpiresAt(null);
     setConfirmed(false);
     setHow(CONFIRMED_BY[1].value);
     setCopied(false);
@@ -146,6 +148,7 @@ export function TemporaryPasswordDialog({ target, onClose }: { target: Temporary
     try {
       const result = await issue.mutateAsync({ userId: target.userId, reason: `${why}; identity confirmed ${how}` });
       setPassword(result.temporaryPassword);
+      setExpiresAt(result.expiresAt);
     } catch (e: unknown) {
       if (e instanceof ApiError && e.body?.code === 'STEP_UP_REQUIRED') {
         setError('For safety, enter your own password in the box that opened, then press "Make temporary password" again.');
@@ -191,7 +194,12 @@ export function TemporaryPasswordDialog({ target, onClose }: { target: Temporary
             </div>
             <ul className="space-y-1.5 text-[13px] text-slate-700">
               <li className="flex gap-2"><Phone size={14} className="mt-0.5 shrink-0 text-agap-green" aria-hidden="true" />Tell it to them in person or on a phone call. Don&apos;t text, email or chat it.</li>
-              <li className="flex gap-2"><KeyRound size={14} className="mt-0.5 shrink-0 text-agap-green" aria-hidden="true" />It works once. When they sign in, they must choose their own new password.</li>
+              <li className="flex gap-2"><KeyRound size={14} className="mt-0.5 shrink-0 text-agap-green" aria-hidden="true" />
+                <span>
+                  It works once, for 24 hours{expiresAt ? <> (until <strong>{fmtUntil(expiresAt)}</strong>)</> : null}. When they sign in, they must choose their own new password.
+                  After that, they ask again.
+                </span>
+              </li>
               <li className="flex gap-2"><Lock size={14} className="mt-0.5 shrink-0 text-agap-green" aria-hidden="true" />Their other sign-ins were ended, and the account is unlocked.</li>
             </ul>
             <p className="text-[12px] text-slate-500">This is the only time it is shown. If it is lost, make a new one.</p>
@@ -235,6 +243,11 @@ export function TemporaryPasswordDialog({ target, onClose }: { target: Temporary
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "Nov 30, 11:42 AM": when the temporary password stops working. */
+function fmtUntil(iso: string): string {
+  return new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 const DISMISS_REASONS = [
