@@ -56,6 +56,7 @@ These come from CLAUDE.md and from how the code works today:
 | 5 | Preview APK pointing at `api.<domain>` | 3 |
 | 6 | End-to-end checks | 3, 4, 5 |
 | 7 | Known limits and follow-ups | — |
+| 8 | Before a pilot with real data: automatic backups (**required, not built yet**) | 3 |
 
 ### Rough monthly cost (check current pricing)
 
@@ -407,7 +408,7 @@ They only work if `req.ip` is the real client address. **Easiest check (since 20
 | Web staff share Vercel IPs | Login rate limit can trip when many staff sign in at once | Rate-limit login per account as well as per IP |
 | Vercel Hobby is non-commercial | Fine for school and demos; not for LGU operations | Vercel Pro, or the Cloudflare Workers option |
 | Data outside the Philippines | R2 Asia-Pacific and Railway Singapore | DPO sign-off before real citizen data |
-| Backups | Database and keys must be restorable together | Daily `pg_dump`, plus the keys in the key store; test a restore once |
+| Backups | None automatic yet. Fine while the data is the reproducible seed; not once real reports exist | **Pilot requirement:** see [Phase 8](#phase-8-before-a-pilot-with-real-data) |
 | Large backend image (Phase 1.1) | Slower deploys | Move to `pnpm deploy --prod` |
 | Seeded demo accounts | Known first password | Remove or disable demo accounts before real use |
 
@@ -417,3 +418,38 @@ They only work if `req.ip` is the real client address. **Easiest check (since 20
 - **Backend:** Railway → Deployments → redeploy the previous one.
   - Database migrations do not roll back on their own. Take a `pg_dump` before deploying a release that includes a new migration.
 - **APK:** reinstall the previous APK from the EAS build page.
+
+---
+
+## Phase 8: Before a pilot with real data
+
+> **Status: required before any pilot, not built yet (decided 2026-11-29).** Do not start a pilot with Bocaue MDRRMO, or let real citizens report, until every box in 8.1 is ticked.
+
+### Why it can wait now, and why it can't later
+
+- **Now (demos):** everything in the Railway database comes from the seed. If it were lost, `pnpm db:reset-data; pnpm db:seed` rebuilds it, and every reseed wipes it anyway. The only things the seed cannot recreate are the encryption keys and the rotated demo password (in Bitwarden).
+- **Pilot:** incident records, the audit trail (MOD-46), consent records (MOD-48) and medical profiles cannot be rebuilt. The Data Privacy Act (RA 10173) expects personal data to be restorable after an incident; confirm the exact requirement with the LGU's Data Protection Officer. A bad migration or a wrong `UPDATE` would be permanent without a copy.
+
+### 8.1 Automatic backups (pilot requirement)
+
+**Targets:** lose at most 24 hours of data (one backup a day); be running again within 4 hours.
+
+- [ ] **Daily database backup.** A small backup service in the same Railway project, run on Railway's cron schedule (for example 02:00 Asia/Manila). It runs `pg_dump` over the **private** network (`postgis.railway.internal`), so the database's public TCP proxy stays closed. Not a GitHub Action: that would need the database reachable from the internet.
+- [ ] **Encrypted.** The dump is compressed and encrypted before it leaves Railway, with a backup key that is separate from the app's keys and kept in Bitwarden.
+- [ ] **Stored apart from the database.** Uploaded to a **separate** R2 bucket (not the incident-media bucket), with its own token that can only write there. Keep the last 14 daily and 8 weekly copies.
+- [ ] **Incident files covered.** Incident photos and ID images in R2 are copied too (bucket versioning, or a scheduled copy to the backup bucket), so a deleted file can be recovered.
+- [ ] **Keys saved with the backups.** `MEDICAL_ENCRYPTION_KEY`, `MFA_ENCRYPTION_KEY`, the ID-image key and `ID_PIN_PEPPER` are in Bitwarden, labelled with the date they were set. Without them a restored database cannot read medical profiles, authenticator apps or ID images (see `.env.example`).
+- [ ] **A failed backup is noticed.** Each run logs its result, and System Administration → System health shows "last backup" with its time and size. A missed day is flagged, never silent.
+- [ ] **Restore written down.** `docs/operations/RESTORE.md`: download, decrypt, `pg_restore` into a new PostGIS service, set the same keys, point the backend at it, check sign-in and one incident with a photo.
+- [ ] **Restore tested once.** Restore the newest backup into a scratch Railway database and run the checks above. Record the date and how long it took here.
+
+**Cost:** R2 is free up to 10 GB; at pilot volume the backups fit in that. The cron service only runs for a few minutes a day.
+
+**Until it exists:** keep the keys in Bitwarden, and take one `pg_dump` by hand before any release with a new database migration (see [Rollback](#rollback)).
+
+### 8.2 Other pilot items already listed elsewhere
+
+- [ ] Change the PostGIS and Redis passwords ([3.5](#35-railway-lessons-2026-112324)).
+- [ ] Remove or disable the seeded demo accounts, including the System Administrator on the dev password ([Phase 7](#phase-7-known-limits-and-follow-ups)).
+- [ ] DPO sign-off on data stored outside the Philippines ([Phase 7](#phase-7-known-limits-and-follow-ups)).
+- [ ] `BARANGAY_ALERTS_ENABLED` only after MDRRMO verifies the barangay numbers ([Rules](#rules-that-apply-to-every-phase)).
