@@ -13,7 +13,7 @@ import { Button } from '@/components/ui';
 import { confirmAction, escapeHtml, notify } from '@/components/ui/alerts';
 import { useAvailableUnits, useCancelDispatch, useReassignDispatch } from '@/features/dispatch/hooks';
 import { homeCrew } from '@/features/dispatch/unit-selection';
-import { resourceTypeLabel } from '@/features/resources/resource-type';
+import { useDispatchText } from '@/features/dispatch/use-dispatch-text';
 import { useResponders } from '@/features/responders/hooks';
 import { isFreeForCrew } from '@/features/responders/readiness';
 import type { IncidentDispatch } from '@/features/dispatch/api';
@@ -40,7 +40,8 @@ export function UnitChangePanel({
   incidentId, reference, dispatch, mode, busyResponderIds, onClose,
 }: UnitChangePanelProps): JSX.Element {
   const replacing = mode === 'replace';
-  const unitName = dispatch.resources?.call_sign ?? dispatch.resources?.name ?? 'this unit';
+  const tx = useDispatchText();
+  const unitName = dispatch.resources?.call_sign ?? dispatch.resources?.name ?? tx.thisUnit;
   const unitType = dispatch.resources?.resource_type ?? null;
 
   const [reason, setReason] = useState<DispatchChangeReason | null>(null);
@@ -85,25 +86,26 @@ export function UnitChangePanel({
 
   async function submit() {
     if (!ready || !reason || busy) return;
-    const reasonText = DISPATCH_CHANGE_REASONS[reason] + (trimmed ? ` — ${trimmed}` : '');
+    // The audit trail stores the reason code; the dialog shows it in the reader's language.
+    const reasonText = (tx.changeReason[reason] ?? DISPATCH_CHANGE_REASONS[reason]) + (trimmed ? ` — ${trimmed}` : '');
     const body = { reason, ...(trimmed ? { notes: trimmed } : {}) };
     const ok = await confirmAction(
       replacing && chosen
         ? {
-            title: `Swap ${unitName} for ${chosen.call_sign ?? chosen.name}?`,
+            title: tx.swapQuestion(unitName, chosen.call_sign ?? chosen.name),
             html: `<p class="text-[13px] text-agap-textMid"><span class="font-mono font-semibold text-agap-textMain">${escapeHtml(reference)}</span></p>
-              <p class="mt-2 text-[13px] text-agap-textMid">Reason: ${escapeHtml(reasonText)}</p>
-              <p class="mt-2 text-[13px] text-agap-textMid">${crewNames.length ? `New crew: ${escapeHtml(crewNames.join(', '))}` : '<strong>No crew on duty for this unit.</strong> Nobody will receive the assignment until crew is added.'}</p>
-              <p class="mt-3 text-[12px] text-agap-hint">${escapeHtml(unitName)}'s crew is told to stand down.</p>`,
-            confirmText: 'Yes, swap unit',
+              <p class="mt-2 text-[13px] text-agap-textMid">${escapeHtml(tx.reasonLine(reasonText))}</p>
+              <p class="mt-2 text-[13px] text-agap-textMid">${crewNames.length ? escapeHtml(tx.newCrew(crewNames.join(', '))) : `<strong>${escapeHtml(tx.noCrewOnDuty)}</strong>`}</p>
+              <p class="mt-3 text-[12px] text-agap-hint">${escapeHtml(tx.standDownOld(unitName))}</p>`,
+            confirmText: tx.yesSwap,
             icon: 'warning',
           }
         : {
-            title: `Call back ${unitName}?`,
+            title: tx.callBackQuestion(unitName),
             html: `<p class="text-[13px] text-agap-textMid"><span class="font-mono font-semibold text-agap-textMain">${escapeHtml(reference)}</span></p>
-              <p class="mt-2 text-[13px] text-agap-textMid">Reason: ${escapeHtml(reasonText)}</p>
-              <p class="mt-3 text-[12px] text-agap-hint">The crew is told to stand down. If no other unit is responding, the incident goes back to the dispatch queue.</p>`,
-            confirmText: 'Yes, call back',
+              <p class="mt-2 text-[13px] text-agap-textMid">${escapeHtml(tx.reasonLine(reasonText))}</p>
+              <p class="mt-3 text-[12px] text-agap-hint">${escapeHtml(tx.standDownBody)}</p>`,
+            confirmText: tx.yesCallBack,
             tone: 'danger',
             icon: 'warning',
           },
@@ -116,19 +118,19 @@ export function UnitChangePanel({
           dispatchId: dispatch.id,
           body: { ...body, resourceId: chosen.id, ...(crewIds.length ? { crewIds } : {}) },
         });
-        void notify('success', { title: `${unitName} swapped`, text: `${chosen.call_sign ?? chosen.name} → ${reference}. Waiting for the crew to accept.` });
+        void notify('success', { title: tx.swapped(unitName), text: tx.swappedBody(chosen.call_sign ?? chosen.name, reference) });
       } else {
         const result = await cancel.mutateAsync({ dispatchId: dispatch.id, body });
         void notify('success', {
-          title: `${unitName} called back`,
+          title: tx.calledBack(unitName),
           text: result.incidentStatus === 'DISPATCH_PENDING'
-            ? `${reference} is back in the dispatch queue. Send another unit.`
-            : `${reference} keeps its other units.`,
+            ? tx.backInQueue(reference)
+            : tx.keepsOtherUnits(reference),
         });
       }
       onClose();
     } catch (err) {
-      setError((err as Error)?.message ?? 'Not changed. Try again.');
+      setError((err as Error)?.message ?? tx.notChanged);
     }
   }
 
@@ -138,11 +140,11 @@ export function UnitChangePanel({
     <div className="mt-2.5 space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
       <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900">
         <Icon size={14} aria-hidden="true" />
-        {replacing ? `Swap ${unitName} for another unit` : `Call back ${unitName}`}
+        {replacing ? tx.swapTitle(unitName) : tx.callBackTitle(unitName)}
       </p>
 
       <fieldset>
-        <legend className="mb-1.5 text-[12px] font-semibold text-slate-600">Reason</legend>
+        <legend className="mb-1.5 text-[12px] font-semibold text-slate-600">{tx.reason}</legend>
         <div className="flex flex-wrap gap-1.5">
           {reasons.map((code) => (
             <button
@@ -156,7 +158,7 @@ export function UnitChangePanel({
                   : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
               }`}
             >
-              {DISPATCH_CHANGE_REASONS[code]}
+              {tx.changeReason[code] ?? DISPATCH_CHANGE_REASONS[code]}
             </button>
           ))}
         </div>
@@ -164,7 +166,7 @@ export function UnitChangePanel({
 
       <label className="block">
         <span className="mb-1 block text-[12px] font-semibold text-slate-600">
-          Note {noteRequired ? '(required)' : '(optional)'}
+          {noteRequired ? tx.noteRequired : tx.noteOptional}
         </span>
         <textarea
           value={notes}
@@ -172,19 +174,19 @@ export function UnitChangePanel({
           maxLength={DISPATCH_CHANGE_NOTES_MAX}
           rows={2}
           className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] text-slate-800 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-          placeholder={replacing ? 'e.g. AMB-2 is 3 minutes closer' : 'e.g. Flat tire on NLEX'}
+          placeholder={replacing ? tx.swapNotePlaceholder : tx.callBackNotePlaceholder}
         />
       </label>
 
       {replacing && (
         <fieldset>
           <legend className="mb-1.5 text-[12px] font-semibold text-slate-600">
-            New unit{unitType ? ` (${resourceTypeLabel(unitType)} listed first)` : ''}
+            {tx.newUnit}{unitType ? tx.listedFirst(tx.unitTypeName(unitType)) : ''}
           </legend>
           {unitsLoading ? (
-            <p className="text-[12px] text-slate-500">Loading available units…</p>
+            <p className="text-[12px] text-slate-500">{tx.loadingUnits}</p>
           ) : replacements.length === 0 ? (
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800">No unit is available right now.</p>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800">{tx.noUnitAvailable}</p>
           ) : (
             <ul className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
               {replacements.map((u) => (
@@ -199,7 +201,7 @@ export function UnitChangePanel({
                   >
                     <span className="block text-[13px] font-bold text-slate-900">{u.call_sign ?? u.name}</span>
                     <span className="block text-[12px] text-slate-500">
-                      {resourceTypeLabel(u.resource_type)}{u.base_barangay ? ` · ${u.base_barangay}` : ''}
+                      {tx.unitTypeName(u.resource_type)}{u.base_barangay ? ` · ${u.base_barangay}` : ''}
                     </span>
                   </button>
                 </li>
@@ -209,7 +211,7 @@ export function UnitChangePanel({
           {chosen && (
             <p className={`mt-2 flex items-center gap-1.5 text-[12px] ${crewNames.length ? 'text-slate-600' : 'font-semibold text-amber-700'}`}>
               <Users size={12} aria-hidden="true" className="shrink-0" />
-              {crewNames.length ? `Crew: ${crewNames.join(', ')}` : 'No home crew on duty. Add crew after replacing, or pick another unit.'}
+              {crewNames.length ? tx.summaryCrew(crewNames.join(', ')) : tx.noHomeCrew}
             </p>
           )}
         </fieldset>
@@ -218,7 +220,7 @@ export function UnitChangePanel({
       {error && <p role="alert" className="text-[12px] font-semibold text-red-600">{error}</p>}
 
       <div className="flex gap-2">
-        <Button variant="secondary" size="sm" className="flex-1" onClick={onClose} disabled={busy}>Back</Button>
+        <Button variant="secondary" size="sm" className="flex-1" onClick={onClose} disabled={busy}>{tx.back}</Button>
         <Button
           variant={replacing ? 'primary' : 'danger'}
           size="sm"
@@ -227,7 +229,7 @@ export function UnitChangePanel({
           disabled={!ready || busy}
           onClick={() => void submit()}
         >
-          {replacing ? 'Swap unit' : 'Call back unit'}
+          {replacing ? tx.swapUnit : tx.callBackUnit}
         </Button>
       </div>
     </div>

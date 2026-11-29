@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import { Hospital, Layers, UserRound } from 'lucide-react';
 import { LEG_COLORS } from '@/components/map/LegChip';
 import { AMBULANCE_ICON_URL } from '@/lib/map-icons';
-import { PRIORITY_LABELS, PRIORITY_RING_COLORS } from '@agap/shared';
+import { PRIORITY_RING_COLORS } from '@agap/shared';
+import { useDispatchText } from '@/features/dispatch/use-dispatch-text';
 
 // Same palette as the scene markers and reporter-icon rings.
 const PRIORITIES = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((p) => ({
-  label: PRIORITY_LABELS[p],
+  key: p,
   color: PRIORITY_RING_COLORS[p],
 }));
 
@@ -27,6 +28,7 @@ export function MapLayersControl({
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const tx = useDispatchText();
 
   useEffect(() => {
     if (!open) return;
@@ -62,8 +64,8 @@ export function MapLayersControl({
         }`}
       >
         <Layers size={14} aria-hidden="true" />
-        Layers
-        {showHospitals && <span className="sr-only">(hospitals shown)</span>}
+        {tx.layers}
+        {showHospitals && <span className="sr-only">{tx.hospitalsShown}</span>}
       </button>
 
       {open && (
@@ -74,7 +76,7 @@ export function MapLayersControl({
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-slate-50">
             <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-800">
               <Hospital size={14} className="text-[#D44858]" aria-hidden="true" />
-              All verified hospitals
+              {tx.allHospitals}
             </span>
             <input
               type="checkbox"
@@ -84,46 +86,46 @@ export function MapLayersControl({
             />
           </label>
           <p className="px-2 pb-2 text-xs leading-snug text-slate-500">
-            Destination hospitals of units in the field always show.
+            {tx.destinationsAlways}
           </p>
 
           <div className="border-t border-slate-100 px-2 pt-2.5">
-            <p className="mb-1.5 text-xs font-bold text-slate-700">What the map shows</p>
+            <p className="mb-1.5 text-xs font-bold text-slate-700">{tx.whatMapShows}</p>
             <ul className="flex flex-col gap-1.5 text-[12px] text-slate-600">
               {PRIORITIES.map((p) => (
-                <li key={p.label} className="flex items-center gap-2">
+                <li key={p.key} className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} aria-hidden="true" />
-                  {p.label}
+                  {tx.priorityName(p.key)}
                 </li>
               ))}
               <li className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- legend icon */}
                 <img src={AMBULANCE_ICON_URL} alt="" width={14} height={14} />
-                Unit (grey = signal lost)
+                {tx.legendUnit}
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-0.5 w-4 rounded" style={{ background: LEG_COLORS.TO_SCENE }} aria-hidden="true" />
-                Route to scene
+                {tx.legendToScene}
               </li>
               <li className="flex items-center gap-2">
                 <span className="w-4 border-t-2 border-dashed" style={{ borderColor: LEG_COLORS.TO_FACILITY }} aria-hidden="true" />
-                Route to hospital
+                {tx.legendToHospital}
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-0.5 w-4 rounded opacity-30" style={{ background: LEG_COLORS.TO_SCENE }} aria-hidden="true" />
-                Other incidents’ routes (while one is open)
+                {tx.legendOtherRoutes}
               </li>
               <li className="flex items-center gap-2">
                 <Hospital size={13} className="text-[#D44858]" aria-hidden="true" />
-                Hospital (dashed grey = location not verified)
+                {tx.legendHospital}
               </li>
               <li className="flex items-center gap-2">
                 <UserRound size={13} className="rounded-full bg-[#E6F2EF] text-[#0D6053]" aria-hidden="true" />
-                Reporter photo (with consent)
+                {tx.legendPhoto}
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full border border-[#3B82F6] bg-[#3B82F6]/20" aria-hidden="true" />
-                Flood-prone barangay
+                {tx.legendFlood}
               </li>
             </ul>
           </div>

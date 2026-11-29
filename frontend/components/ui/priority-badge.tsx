@@ -14,9 +14,11 @@ interface PriorityBadgeProps {
   priority?: string | null;
   showDot?: boolean;
   className?: string;
+  /** Text to show instead of the shared label, e.g. in the reader's language. */
+  label?: string;
 }
 
-export function PriorityBadge({ priority, showDot = true, className }: PriorityBadgeProps): JSX.Element {
+export function PriorityBadge({ priority, showDot = true, className, label }: PriorityBadgeProps): JSX.Element {
   const c = config[priority ?? ''] ?? { label: priority ?? '—', text: 'text-agap-textSub', bg: 'bg-agap-surface', dot: 'bg-agap-textSub' };
   return (
     <span
@@ -26,7 +28,7 @@ export function PriorityBadge({ priority, showDot = true, className }: PriorityB
       )}
     >
       {showDot && <span className={cn('h-1.5 w-1.5 rounded-full', c.dot)} />}
-      {c.label}
+      {label ?? c.label}
     </span>
   );
 }

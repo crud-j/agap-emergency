@@ -8,14 +8,17 @@ interface ConnectionIndicatorProps {
   state: WsState;
   queuedCount?: number;
   className?: string;
+  /** Words to use instead of Live / Connecting… / Offline, e.g. in the reader's language. */
+  labels?: { live: string; connecting: string; offline: string };
 }
 
-export function ConnectionIndicator({ state, queuedCount, className }: ConnectionIndicatorProps): JSX.Element {
+export function ConnectionIndicator({ state, queuedCount, className, labels }: ConnectionIndicatorProps): JSX.Element {
+  const words = labels ?? { live: 'Live', connecting: 'Connecting…', offline: 'Offline' };
   const label =
-    state === 'connected' ? 'Live'
-    : state === 'connecting' ? 'Connecting…'
-    : queuedCount ? `Offline · ${queuedCount} queued`
-    : 'Offline';
+    state === 'connected' ? words.live
+    : state === 'connecting' ? words.connecting
+    : queuedCount ? `${words.offline} · ${queuedCount} queued`
+    : words.offline;
 
   return (
     <div

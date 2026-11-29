@@ -72,9 +72,11 @@ interface StatusChipProps {
   className?: string;
   /** Plain words and an icon instead of the exact status name (PLAIN_STATUS). */
   plain?: boolean;
+  /** Text to show instead, e.g. the plain words in the reader's language. */
+  label?: string;
 }
 
-export function StatusChip({ status, className, plain = false }: StatusChipProps) {
+export function StatusChip({ status, className, plain = false, label }: StatusChipProps) {
   const c = STATUS_CONFIG[status ?? ''] ?? { text: 'text-agap-textSub', bg: 'bg-agap-surface' };
   const p = plain ? PLAIN_STATUS[status ?? ''] : undefined;
   return (
@@ -85,7 +87,7 @@ export function StatusChip({ status, className, plain = false }: StatusChipProps
       )}
     >
       {p && <p.Icon size={12} className="shrink-0" aria-hidden="true" />}
-      {p ? p.label : titleCase(status ?? '—')}
+      {label ?? (p ? p.label : titleCase(status ?? '—'))}
     </span>
   );
 }

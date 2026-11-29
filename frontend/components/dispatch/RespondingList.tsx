@@ -6,7 +6,8 @@ import { StatusChip } from '@/components/ui';
 import { LegChip } from '@/components/map/LegChip';
 import type { LegChip as LegChipData } from '@/features/map/live-tracking';
 import type { IncidentListItem } from '@/features/incidents/api';
-import { categoryIcon, priorityLabel, timeAgo, titleCase } from '@/lib/incident-format';
+import { categoryIcon, timeAgo } from '@/lib/incident-format';
+import { useDispatchText } from '@/features/dispatch/use-dispatch-text';
 import { resourceTypeIcon } from '@/features/resources/resource-type';
 
 /** One unit with a live position on a responding incident. */
@@ -40,15 +41,16 @@ export function RespondingList({
   /** A search is narrowing the list (changes the empty-state wording). */
   searching: boolean;
 }): JSX.Element {
+  const tx = useDispatchText();
   if (incidents.length === 0) {
     return (
       <div className="flex flex-col items-center px-4 py-10 text-center animate-in fade-in duration-300">
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 ring-1 ring-slate-200">
           <Radio size={20} className="text-slate-400" aria-hidden="true" />
         </div>
-        <p className="text-[14px] font-bold text-slate-900">{searching ? 'No matching incidents' : 'No units in the field'}</p>
+        <p className="text-[14px] font-bold text-slate-900">{searching ? tx.noMatch : tx.noUnitsOut}</p>
         <p className="mt-1 max-w-[220px] text-xs leading-relaxed text-slate-500">
-          {searching ? 'Try another reference or barangay.' : 'Dispatched incidents appear here with each unit’s progress.'}
+          {searching ? tx.tryAnother : tx.noUnitsOutBody}
         </p>
       </div>
     );
@@ -79,26 +81,26 @@ export function RespondingList({
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-[14px] font-bold text-slate-900">
-                    {titleCase(inc.category)}
+                    {tx.categoryName(inc.category)}
                     {inc.incident_locations?.barangay && (
                       <span className="font-medium text-slate-600"> · {inc.incident_locations.barangay}</span>
                     )}
                   </p>
                   <span className="flex shrink-0 items-center gap-1.5">
                     <span aria-hidden="true" className={`h-2 w-2 rounded-full ${PRIORITY_DOT[inc.priority] ?? 'bg-slate-400'}`} />
-                    <span className="text-[12px] font-semibold text-slate-700">{priorityLabel(inc.priority)}</span>
+                    <span className="text-[12px] font-semibold text-slate-700">{tx.priorityName(inc.priority)}</span>
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <StatusChip status={inc.status} plain />
+                  <StatusChip status={inc.status} plain label={tx.statusName(inc.status)} />
                   <span className="truncate text-[12px] text-slate-500">
                     <span className="font-mono">{inc.public_reference}</span> · {timeAgo(inc.submitted_at)}
                   </span>
                 </div>
                 {/* Units with a live position; one that hasn't sent a GPS fix yet isn't listed. */}
-                <ul className="mt-2 flex flex-col gap-1" aria-label="Units">
+                <ul className="mt-2 flex flex-col gap-1" aria-label={tx.unitsLabel}>
                   {units.length === 0 ? (
-                    <li className="text-[12px] text-slate-500">Waiting for the crew’s GPS</li>
+                    <li className="text-[12px] text-slate-500">{tx.waitingGps}</li>
                   ) : (
                     units.map((u) => {
                       const TypeIcon = resourceTypeIcon(u.type);

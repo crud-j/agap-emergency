@@ -7,8 +7,8 @@ import { useIncidentDispatches } from '@/features/dispatch/hooks';
 import type { IncidentDispatch } from '@/features/dispatch/api';
 import { useIncidentUnits, useLiveResponders } from '@/features/map/hooks';
 import { formatAge, formatEta, trackingPhase } from '@/features/map/live-tracking';
-import { titleCase } from '@/lib/incident-format';
-import { resourceTypeIcon, resourceTypeLabel } from '@/features/resources/resource-type';
+import { resourceTypeIcon } from '@/features/resources/resource-type';
+import { useDispatchText } from '@/features/dispatch/use-dispatch-text';
 import { useNow } from '@/lib/use-now';
 import { UnitChangePanel, type UnitChangeMode } from './UnitChangePanel';
 
@@ -43,6 +43,7 @@ export function UnitTrackingCard({
   const { data: live = [] } = useLiveResponders();
   const { data: units = [] } = useIncidentUnits(incidentId, phase === 'accepted');
   const [change, setChange] = useState<{ dispatchId: string; mode: UnitChangeMode } | null>(null);
+  const tx = useDispatchText();
 
   const active = dispatches.filter((d) => ACTIVE_DISPATCH.includes(d.status));
 
@@ -50,7 +51,7 @@ export function UnitTrackingCard({
     const last = dispatches[0]?.status;
     return (
       <div className="rounded-lg border border-agap-track/40 bg-agap-surface px-4 py-3 text-[13px] text-agap-textMid">
-        No unit assigned right now{last ? ` (last one: ${titleCase(last)})` : ''}.
+        {tx.noUnitNow(last ? tx.statusName(last) : null)}
       </div>
     );
   }
@@ -66,7 +67,7 @@ export function UnitTrackingCard({
     <div className="space-y-2">
       {active.map((d) => {
         const detail = details.find((x) => x.id === d.id);
-        const callSign = detail?.resources?.call_sign ?? 'Assigned unit';
+        const callSign = detail?.resources?.call_sign ?? tx.assignedUnit;
         const unitType = detail?.resources?.resource_type ?? null;
         // Uses the staff list's row (it carries on_scene_at); without it, no actions yet.
         const changeable = !!detail && isDispatchChangeable(detail);
@@ -74,6 +75,7 @@ export function UnitTrackingCard({
         const actions = changeable && (
           <ChangeActions
             open={open}
+            labels={{ swap: tx.swapUnit, callBack: tx.callBack }}
             onReplace={() => setChange({ dispatchId: d.id, mode: 'replace' })}
             onRecall={() => setChange({ dispatchId: d.id, mode: 'recall' })}
           />
@@ -96,9 +98,9 @@ export function UnitTrackingCard({
                 <Hourglass size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold">
-                    {detail?.resources ? `${callSign} · waiting for the crew to say yes` : 'Waiting for the crew to say yes'}
+                    {tx.waitingForYes(detail?.resources ? callSign : null)}
                   </p>
-                  <p className="mt-0.5 text-[13px] leading-relaxed">Their location shows here once they say yes.</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed">{tx.locationOnceYes}</p>
                 </div>
               </div>
               {actions}
@@ -113,7 +115,7 @@ export function UnitTrackingCard({
         const updatedAt = fix?.updated_at ?? unit?.position?.updatedAt ?? null;
         const hasPosition = !!fix || !!unit?.position;
         const lost = hasPosition && isSignalLost(updatedAt, now);
-        const shownCallSign = detail?.resources?.call_sign ?? unit?.callSign ?? fix?.call_sign ?? 'Assigned unit';
+        const shownCallSign = detail?.resources?.call_sign ?? unit?.callSign ?? fix?.call_sign ?? tx.assignedUnit;
         const shownType = unitType ?? unit?.resourceType ?? fix?.resource_type ?? null;
         const crew = (detail?.dispatch_crew ?? []).map((c) => c.users?.full_name).filter(Boolean) as string[];
         const tracked = d.id === trackedDispatchId;
@@ -133,12 +135,12 @@ export function UnitTrackingCard({
                   {shownCallSign}
                 </p>
                 <p className="mt-0.5 text-[12px] text-agap-textMid">
-                  {shownType ? resourceTypeLabel(shownType) : 'Unit'}
+                  {shownType ? tx.unitTypeName(shownType) : tx.unit}
                   {detail?.resources?.name && detail.resources.name !== shownCallSign ? ` · ${detail.resources.name}` : ''}
                 </p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="text-[12px] font-medium text-agap-textMid">Arrives in about</p>
+                <p className="text-[12px] font-medium text-agap-textMid">{tx.arrivesIn}</p>
                 <p className="text-[15px] font-bold tabular-nums text-agap-textMain">{formatEta(unit?.eta.seconds)}</p>
               </div>
             </div>
@@ -158,10 +160,10 @@ export function UnitTrackingCard({
             >
               {lost ? <WifiOff size={12} className="shrink-0" /> : <Clock size={12} className="shrink-0 text-agap-textSub" />}
               {!hasPosition
-                ? 'Crew said yes · waiting for their GPS'
+                ? tx.crewSaidYes
                 : lost
-                  ? `No signal (last seen ${formatAge(updatedAt, now)}). The unit is still on this call.`
-                  : `Updated ${formatAge(updatedAt, now)}`}
+                  ? tx.noSignal(formatAge(updatedAt, now))
+                  : tx.updated(formatAge(updatedAt, now))}
             </p>
 
             {hasPosition && (
@@ -178,7 +180,7 @@ export function UnitTrackingCard({
                   }`}
                 >
                   <LocateFixed size={13} />
-                  {tracked && follow ? 'Following on map' : 'Follow on map'}
+                  {tracked && follow ? tx.followingOnMap : tx.followOnMap}
                 </button>
                 <button
                   type="button"
@@ -187,7 +189,7 @@ export function UnitTrackingCard({
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-agap-track/60 bg-white px-2 py-1.5 text-[12px] font-semibold text-agap-textMid transition-colors hover:border-agap-green/40 hover:text-agap-green disabled:opacity-50"
                 >
                   <Crosshair size={13} />
-                  Show unit and scene
+                  {tx.showBoth}
                 </button>
               </div>
             )}
@@ -199,7 +201,7 @@ export function UnitTrackingCard({
       {phase === 'accepted' && (
         <p className="flex items-center gap-1 text-[12px] text-agap-textSub">
           <Navigation size={10} className="shrink-0" />
-          Arrival times are estimates, not promises.
+          {tx.estimatesNote}
         </p>
       )}
     </div>
@@ -208,8 +210,8 @@ export function UnitTrackingCard({
 
 /** Swap unit / Call back (replace / recall, MOD-31), shown until the unit reaches the scene. Hidden while its panel is open. */
 function ChangeActions({
-  open, onReplace, onRecall,
-}: { open: UnitChangeMode | null; onReplace: () => void; onRecall: () => void }): JSX.Element | null {
+  open, labels, onReplace, onRecall,
+}: { open: UnitChangeMode | null; labels: { swap: string; callBack: string }; onReplace: () => void; onRecall: () => void }): JSX.Element | null {
   if (open) return null;
   const base = 'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border bg-white px-2 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2';
   return (
@@ -220,7 +222,7 @@ function ChangeActions({
         className={`${base} border-agap-track/60 text-agap-textMid hover:border-agap-green/40 hover:text-agap-green focus-visible:ring-emerald-500/50`}
       >
         <Repeat size={13} aria-hidden="true" />
-        Swap unit
+        {labels.swap}
       </button>
       <button
         type="button"
@@ -228,7 +230,7 @@ function ChangeActions({
         className={`${base} border-red-200 text-red-700 hover:bg-red-50 focus-visible:ring-red-400/50`}
       >
         <Undo2 size={13} aria-hidden="true" />
-        Call back
+        {labels.callBack}
       </button>
     </div>
   );

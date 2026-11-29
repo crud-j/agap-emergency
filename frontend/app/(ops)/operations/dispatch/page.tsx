@@ -14,12 +14,14 @@ import {
   Button, PriorityBadge, StatusChip, Badge, Skeleton,
 } from '@/components/ui';
 import { ConnectionIndicator } from '@/components/layout/ConnectionIndicator';
+import { LanguageToggle } from '@/components/layout/LanguageToggle';
+import { useDispatchText } from '@/features/dispatch/use-dispatch-text';
 import { useWsState } from '@/lib/use-ws-state';
 import {
   useDispatchQueue, useDispatchRecommendations, useAvailableUnits, useCreateDispatch, useIncidentDispatches,
 } from '@/features/dispatch/hooks';
 import { homeCrew, planUnitSelection, type CandidateUnit, type UnitSelectionPlan } from '@/features/dispatch/unit-selection';
-import { resourceTypeIcon, resourceTypeLabel } from '@/features/resources/resource-type';
+import { resourceTypeIcon } from '@/features/resources/resource-type';
 import { useResponders } from '@/features/responders/hooks';
 import { isFreeForCrew } from '@/features/responders/readiness';
 import { useIncident, useUpdateIncidentStatus } from '@/features/incidents/hooks';
@@ -40,9 +42,9 @@ import { isWithinBocaue } from '@/lib/bocaue-geo';
 import { useAuthUser } from '@/lib/use-auth';
 import { initialPanelTab, showsNewIncidentAlerts, type PanelTab } from '@/features/dispatch/live-dispatch';
 import { alertMessage, confirmAction, escapeHtml, notify } from '@/components/ui/alerts';
-import { categoryIcon, formatAffectedCount, titleCase, priorityLabel, timeAgo, ACTIVE_STATUSES } from '@/lib/incident-format';
+import { categoryIcon, formatAffectedCount, timeAgo, ACTIVE_STATUSES } from '@/lib/incident-format';
 import type { IncidentListItem } from '@/features/incidents/api';
-import { SMS_CHANNEL_HINT, SmsChannelBadge } from '@/components/incidents/SmsChannelBadge';
+import { SmsChannelBadge } from '@/components/incidents/SmsChannelBadge';
 import { INCIDENT_DISPATCH_CHANGED, type ResourceRecommendation } from '@/features/dispatch/api';
 import { ApiError } from '@/lib/api';
 import type { MapFacility, MapIncident, MapRoute } from '@/components/incidents/IncidentMapView';
@@ -62,11 +64,11 @@ const LIFECYCLE_ORDER = [
 ];
 
 /** "Call taken" covers Received + Acknowledged (one "Take this call" button); Assessed is optional, so no step. */
-const STEPS: Array<{ label: string; reached: string; Icon: LucideIcon }> = [
-  { label: 'Call taken', reached: 'ACKNOWLEDGED', Icon: PhoneCall },
-  { label: 'Units sent', reached: 'DISPATCHED',   Icon: Send },
-  { label: 'At scene',   reached: 'ON_SCENE',     Icon: MapPin },
-  { label: 'Done',       reached: 'RESOLVED',     Icon: CheckCircle2 },
+const STEPS: Array<{ label: 'stepCallTaken' | 'stepUnitsSent' | 'stepAtScene' | 'stepDone'; reached: string; Icon: LucideIcon }> = [
+  { label: 'stepCallTaken', reached: 'ACKNOWLEDGED', Icon: PhoneCall },
+  { label: 'stepUnitsSent', reached: 'DISPATCHED',   Icon: Send },
+  { label: 'stepAtScene',   reached: 'ON_SCENE',     Icon: MapPin },
+  { label: 'stepDone',      reached: 'RESOLVED',     Icon: CheckCircle2 },
 ];
 
 const PRIORITY_STRIP: Record<string, string> = {
@@ -172,6 +174,7 @@ export default function LiveDispatchRoute(): JSX.Element {
  */
 function LiveDispatchPage(): JSX.Element {
   const wsState = useWsState();
+  const tx = useDispatchText();
   const { data: incidents = [], isLoading, isError: incidentsError } = useDispatchQueue();
   const { data: availableUnits = [] } = useAvailableUnits();
   const { data: responders } = useLiveResponders();
@@ -269,9 +272,9 @@ function LiveDispatchPage(): JSX.Element {
     const first = [...fresh].sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9))[0]!;
     const place = first.incident_locations?.barangay;
     void notify(first.priority === 'CRITICAL' ? 'warning' : 'info', {
-      title: fresh.length > 1 ? `${fresh.length} new incidents in the queue` : `New incident · ${priorityLabel(first.priority)}`,
-      text: `${first.public_reference} · ${titleCase(first.category)}${place ? ` · ${place}` : ''}`,
-      actionText: 'Open',
+      title: fresh.length > 1 ? tx.newIncidents(fresh.length) : tx.newIncident(tx.priorityName(first.priority)),
+      text: `${first.public_reference} · ${tx.categoryName(first.category)}${place ? ` · ${place}` : ''}`,
+      actionText: tx.open,
     }).then((open) => {
       if (open) openIncident(first.id);
     });
@@ -401,21 +404,22 @@ function LiveDispatchPage(): JSX.Element {
 
         {/* ── Top-right: connection, map layers, and notices ─────────────── */}
         <div className="pointer-events-none absolute right-4 top-4 z-[1000] flex max-w-[calc(100%-2rem)] flex-col items-end gap-2 lg:max-w-[calc(100%-468px)]">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <LanguageToggle label={tx.languageLabel} />
             <div className="pointer-events-auto flex h-[34px] items-center gap-2 rounded-full border border-white/60 bg-white/80 px-3.5 shadow-sm backdrop-blur-md transition-all">
               <Wifi size={13} aria-hidden="true" className={wsState === 'connected' ? 'text-emerald-500' : 'text-slate-400'} />
-              <div className="scale-90"><ConnectionIndicator state={wsState} /></div>
+              <div className="scale-90"><ConnectionIndicator state={wsState} labels={tx.connection} /></div>
             </div>
             <MapLayersControl showHospitals={showHospitals} onShowHospitalsChange={setShowHospitals} />
           </div>
           {incidentsError && (
             <p role="alert" className="pointer-events-auto rounded-xl bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-red-200">
-              Incidents failed to load. Unit positions may still update.
+              {tx.incidentsFailed}
             </p>
           )}
           {offMapCount > 0 && (
             <p className="pointer-events-auto max-w-xs rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-sm ring-1 ring-amber-300">
-              {offMapCount} incident/unit location{offMapCount === 1 ? '' : 's'} outside Bocaue {offMapCount === 1 ? 'is' : 'are'} not drawn.
+              {tx.offMap(offMapCount)}
             </p>
           )}
         </div>
@@ -425,7 +429,7 @@ function LiveDispatchPage(): JSX.Element {
           <div className={`pointer-events-none absolute z-[1000] ${PILL_POSITION} animate-in slide-in-from-bottom-4 fade-in duration-500`}>
             <div className={PILL}>
               <Navigation size={14} aria-hidden="true" className="text-emerald-400 shrink-0" />
-              <span className="text-[13px] font-semibold text-white tracking-wide">{tracked.callSign ?? 'Assigned unit'}</span>
+              <span className="text-[13px] font-semibold text-white tracking-wide">{tracked.callSign ?? tx.assignedUnit}</span>
               <LegChip chip={trackedChip} tone="dark" />
               {plan.leg !== 'AT_FACILITY' && (
                 <>
@@ -436,13 +440,13 @@ function LiveDispatchPage(): JSX.Element {
                     </>
                   )}
                   <span aria-hidden="true" className="text-white/20">·</span>
-                  <span className="text-sm font-medium text-emerald-50 tabular-nums">about {formatEta(trackedEtaSeconds)}</span>
+                  <span className="text-sm font-medium text-emerald-50 tabular-nums">{tx.about(formatEta(trackedEtaSeconds))}</span>
                   <span className="rounded border border-emerald-400/30 bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200">
-                    estimate
+                    {tx.estimate}
                   </span>
                   {routeLastKnown && (
                     <span className="rounded border border-amber-400/30 bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-amber-200">
-                      old position
+                      {tx.oldPosition}
                     </span>
                   )}
                 </>
@@ -453,16 +457,16 @@ function LiveDispatchPage(): JSX.Element {
           <div className={`pointer-events-none absolute z-[1000] ${PILL_POSITION} animate-in slide-in-from-bottom-4 fade-in duration-500`}>
             <div className={PILL}>
               <Navigation size={14} aria-hidden="true" className="text-emerald-400 shrink-0" />
-              <span className="text-[13px] font-semibold text-white">Nearest unit</span>
+              <span className="text-[13px] font-semibold text-white">{tx.nearestUnit}</span>
               <span aria-hidden="true" className="text-white/20">·</span>
               <span className="font-mono text-[13px] font-semibold text-white tabular-nums">{km(nearestMeters)}</span>
               <span aria-hidden="true" className="text-white/20">·</span>
               {/* A straight-line guess (2 min per km), not a route ETA: always labelled. */}
               <span className="text-[13px] font-medium text-emerald-50 tabular-nums">
-                about {etaMins(nearestMeters)} min
+                {tx.aboutMin(etaMins(nearestMeters) ?? 0)}
               </span>
               <span className="rounded border border-emerald-400/30 bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200">
-                estimate
+                {tx.estimate}
               </span>
             </div>
           </div>
@@ -472,7 +476,7 @@ function LiveDispatchPage(): JSX.Element {
       {/* ── Dispatch panel: one drawer that navigates queue ⇄ incident ─────── */}
       <section
         ref={panelRef}
-        aria-label="Dispatch"
+        aria-label={tx.panelLabel}
         className={`flex min-h-0 scroll-mt-4 flex-col overflow-hidden ${PANEL} animate-in slide-in-from-left-4 fade-in duration-500 lg:absolute lg:left-4 lg:top-4 lg:z-[1000] lg:max-h-[calc(100%-2rem)] lg:w-[420px] xl:w-[460px] ${
           selectedId ? 'lg:bottom-4' : ''
         }`}
@@ -483,24 +487,24 @@ function LiveDispatchPage(): JSX.Element {
           {/* The counts are the list tabs (Critical sits inside Waiting); free units is a count only.
               The connection state lives on the map, top right, where it stays in view. */}
           <div className="grid shrink-0 grid-cols-3 gap-px bg-slate-200/50 p-[1px]">
-            <div role="tablist" aria-label="Incident lists" className="col-span-2 grid grid-cols-2 gap-px">
+            <div role="tablist" aria-label={tx.listsLabel} className="col-span-2 grid grid-cols-2 gap-px">
               <CountTile
                 value={awaitingCount}
-                label="Waiting"
-                hint="Waiting for a unit"
+                label={tx.waiting}
+                hint={tx.waitingHint}
                 tone="amber"
-                urgent={criticalCount > 0 ? `${criticalCount} ${priorityLabel('CRITICAL').toLowerCase()}` : null}
+                urgent={criticalCount > 0 ? tx.critical(criticalCount, tx.priorityName('CRITICAL')) : null}
                 tab={{ active: tab === 'waiting', onClick: () => setPickedTab('waiting') }}
               />
               <CountTile
                 value={respondingCount}
-                label="Responding"
-                hint="Units out on these incidents"
+                label={tx.responding}
+                hint={tx.respondingHint}
                 tone="info"
                 tab={{ active: tab === 'responding', onClick: () => setPickedTab('responding') }}
               />
             </div>
-            <CountTile value={availableCount} label="Ready units" hint="Units ready to send" tone="green" />
+            <CountTile value={availableCount} label={tx.readyUnits} hint={tx.readyUnitsHint} tone="green" />
           </div>
 
           {/* Search */}
@@ -512,14 +516,14 @@ function LiveDispatchPage(): JSX.Element {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search reference or barangay"
+                placeholder={tx.searchPlaceholder}
                 className="h-full w-full bg-transparent text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  aria-label="Clear search"
+                  aria-label={tx.clearSearch}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 active:scale-95"
                 >
                   <X size={14} aria-hidden="true" />
@@ -529,7 +533,7 @@ function LiveDispatchPage(): JSX.Element {
           </div>
 
           {/* The selected list */}
-          <div ref={queueListRef} id="dispatch-list-panel" role="tabpanel" aria-label={tab === 'waiting' ? 'Waiting for a unit' : 'Responding'} className="min-h-0 max-h-[60vh] flex-1 overflow-y-auto bg-white/40 scrollbar-thin lg:max-h-none">
+          <div ref={queueListRef} id="dispatch-list-panel" role="tabpanel" aria-label={tab === 'waiting' ? tx.waitingHint : tx.responding} className="min-h-0 max-h-[60vh] flex-1 overflow-y-auto bg-white/40 scrollbar-thin lg:max-h-none">
             {isLoading ? (
               <div className="space-y-2 p-4">
                 {Array.from({ length: 3 }).map((_, i) => (
@@ -550,10 +554,10 @@ function LiveDispatchPage(): JSX.Element {
                   <CheckCircle2 size={20} className="text-emerald-500" aria-hidden="true" />
                 </div>
                 <p className="text-[14px] font-bold text-slate-900">
-                  {search.trim() ? 'No matching incidents' : 'Queue is clear'}
+                  {search.trim() ? tx.noMatch : tx.queueClear}
                 </p>
                 <p className="mt-1 max-w-[200px] text-xs leading-relaxed text-slate-500">
-                  {search.trim() ? 'Try another reference or barangay.' : 'No report is waiting for a unit.'}
+                  {search.trim() ? tx.tryAnother : tx.queueClearBody}
                 </p>
               </div>
             ) : (
@@ -573,7 +577,7 @@ function LiveDispatchPage(): JSX.Element {
           <div
             ref={detailViewRef}
             tabIndex={-1}
-            aria-label="Selected incident"
+            aria-label={tx.selectedIncident}
             role="region"
             onKeyDown={(e) => {
               // Escape goes back, except while typing (it would drop unsent dispatch notes).
@@ -589,19 +593,19 @@ function LiveDispatchPage(): JSX.Element {
                 className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 ${FOCUS_RING}`}
               >
                 <ArrowLeft size={16} aria-hidden="true" />
-                {tab === 'waiting' ? 'Waiting' : 'Responding'}
+                {tab === 'waiting' ? tx.waiting : tx.responding}
               </button>
               {queueIndex >= 0 && visibleList.length > 1 && (
                 <div className="flex items-center gap-1">
                   <span className="mr-1 text-xs font-medium text-slate-500 tabular-nums">
-                    {queueIndex + 1} of {visibleList.length}
+                    {tx.position(queueIndex + 1, visibleList.length)}
                   </span>
                   <button
                     type="button"
                     onClick={() => prevId && setSelectedId(prevId)}
                     disabled={!prevId}
-                    aria-label="Previous incident in list"
-                    title="Previous incident"
+                    aria-label={tx.previous}
+                    title={tx.previous}
                     className={`flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-35 ${FOCUS_RING}`}
                   >
                     <ChevronLeft size={18} aria-hidden="true" />
@@ -610,8 +614,8 @@ function LiveDispatchPage(): JSX.Element {
                     type="button"
                     onClick={() => nextId && setSelectedId(nextId)}
                     disabled={!nextId}
-                    aria-label="Next incident in list"
-                    title="Next incident"
+                    aria-label={tx.next}
+                    title={tx.next}
                     className={`flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-35 ${FOCUS_RING}`}
                   >
                     <ChevronRight size={18} aria-hidden="true" />
@@ -723,6 +727,7 @@ function QueueRow({ incident, selected, onSelect }: { incident: IncidentListItem
   const Icon = categoryIcon(incident.category);
   const strip = PRIORITY_STRIP[incident.priority] ?? 'shadow-[inset_4px_0_0_0_#cbd5e1]';
   const dot = PRIORITY_DOT[incident.priority] ?? 'bg-slate-400';
+  const tx = useDispatchText();
 
   return (
     <button
@@ -744,20 +749,20 @@ function QueueRow({ incident, selected, onSelect }: { incident: IncidentListItem
       <div className="min-w-0 flex-1 pt-0.5">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[14px] font-bold text-slate-900">
-            {titleCase(incident.category)}
+            {tx.categoryName(incident.category)}
             {incident.incident_locations?.barangay && (
               <span className="font-medium text-slate-600"> · {incident.incident_locations.barangay}</span>
             )}
           </p>
           <span className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
-            <span className="text-[12px] font-semibold text-slate-700">{priorityLabel(incident.priority)}</span>
+            <span className="text-[12px] font-semibold text-slate-700">{tx.priorityName(incident.priority)}</span>
           </span>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <span className="flex shrink-0 items-center gap-1.5">
-            <StatusChip status={incident.status} plain />
-            {incident.report_channel === 'SMS' && <SmsChannelBadge />}
+            <StatusChip status={incident.status} plain label={tx.statusName(incident.status)} />
+            {incident.report_channel === 'SMS' && <SmsChannelBadge label={tx.bySms} hint={tx.smsHint} />}
           </span>
           <span className="truncate text-[12px] text-slate-500">
             <span className="font-mono">{incident.public_reference}</span> · {timeAgo(incident.submitted_at)}
@@ -772,8 +777,9 @@ function QueueRow({ incident, selected, onSelect }: { incident: IncidentListItem
 
 function LifecycleStepper({ status }: { status: string }): JSX.Element {
   const current = LIFECYCLE_ORDER.indexOf(status);
+  const tx = useDispatchText();
   return (
-    <div className="flex items-center" role="list" aria-label="Incident progress">
+    <div className="flex items-center" role="list" aria-label={tx.progress}>
       {STEPS.map((step, i) => {
         const stepIdx = LIFECYCLE_ORDER.indexOf(step.reached);
         const done = current >= stepIdx;
@@ -794,8 +800,8 @@ function LifecycleStepper({ status }: { status: string }): JSX.Element {
             <span className={`mt-1.5 max-w-full truncate text-xs font-semibold transition-colors duration-300 ${
               done || isCurrent ? 'text-slate-800' : 'text-slate-400'
             }`}>
-              {step.label}
-              <span className="sr-only">{done ? ' (done)' : isCurrent ? ' (next)' : ''}</span>
+              {tx[step.label]}
+              <span className="sr-only">{done ? tx.stepIsDone : isCurrent ? tx.stepIsNext : ''}</span>
             </span>
           </div>
         );
@@ -812,7 +818,8 @@ function DispatchDetail({
   incidentId: string; onDispatched: () => void; trackedDispatchId: string | null; followUnit: boolean; onToggleFollow: () => void; onFit: () => void;
 }): JSX.Element {
   const { data: incident, isLoading } = useIncident(incidentId);
-  // Which incident the "Dispatch another unit" panel is open for; selecting another closes it.
+  const tx = useDispatchText();
+  // Which incident the "Send another unit" panel is open for; selecting another closes it.
   const [addingUnitFor, setAddingUnitFor] = useState<string | null>(null);
   // Keeps the dispatch panel open while its units go out one by one (the first one
   // already gives the incident a dispatch), and keeps a partial failure in view after.
@@ -828,10 +835,10 @@ function DispatchDetail({
   useEffect(() => {
     if (!incident) return;
     if (formWasOpen.current && !formOpen && !sendingUnits && activeNow > 0) {
-      setDispatchIssue((issue) => issue ?? 'Someone else dispatched a unit to this incident while you had it open, so nothing was sent from here. Check the unit below; use “Send another unit” only if the incident needs more help.');
+      setDispatchIssue((issue) => issue ?? tx.someoneElseSent);
     }
     formWasOpen.current = formOpen && !sendingUnits;
-  }, [incident, formOpen, sendingUnits, activeNow]);
+  }, [incident, formOpen, sendingUnits, activeNow, tx.someoneElseSent]);
 
   if (isLoading || !incident) {
     return (
@@ -844,7 +851,7 @@ function DispatchDetail({
 
   const Icon = categoryIcon(incident.category);
   const loc = incident.incident_locations;
-  const address = loc?.formatted_address ?? ([loc?.barangay, loc?.municipality, loc?.province].filter(Boolean).join(', ') || 'Address not available');
+  const address = loc?.formatted_address ?? ([loc?.barangay, loc?.municipality, loc?.province].filter(Boolean).join(', ') || tx.addressUnknown);
   const phase = trackingPhase(incident.dispatches);
   const hasDispatch = phase !== 'none';
   const dispatchable = DISPATCHABLE.includes(incident.status);
@@ -866,15 +873,15 @@ function DispatchDetail({
           <Icon size={20} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className="truncate text-[16px] font-bold text-slate-900 leading-tight">{titleCase(incident.category)}</h2>
+          <h2 className="truncate text-[16px] font-bold text-slate-900 leading-tight">{tx.categoryName(incident.category)}</h2>
           <p className="font-mono text-[12px] font-medium text-slate-500 mt-1">{incident.public_reference}</p>
           {/* Status is the progress bar below; the header says what, where and how many. */}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <PriorityBadge priority={incident.priority} />
-            {incident.report_channel === 'SMS' && <SmsChannelBadge />}
+            <PriorityBadge priority={incident.priority} label={tx.priorityName(incident.priority)} />
+            {incident.report_channel === 'SMS' && <SmsChannelBadge label={tx.bySms} hint={tx.smsHint} />}
             {activeUnits > 0 && (
               <Badge variant="blue">
-                <Truck size={11} aria-hidden="true" /> {activeUnits} unit{activeUnits === 1 ? '' : 's'}
+                <Truck size={11} aria-hidden="true" /> {tx.unitsCount(activeUnits)}
               </Badge>
             )}
           </div>
@@ -885,15 +892,15 @@ function DispatchDetail({
           {affected && (
             <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-slate-700">
               <Users size={15} className="shrink-0 text-emerald-600" aria-hidden="true" />
-              <span>Affected: <strong className="text-slate-900">{affected}</strong></span>
+              <span>{tx.affected} <strong className="text-slate-900">{affected}</strong></span>
             </p>
           )}
           {incident.report_channel === 'SMS' && (
             <p className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-900">
-              {SMS_CHANNEL_HINT}
-              {!loc && ' No location came through: ask where they are.'}
+              {tx.smsHint}
+              {!loc && ` ${tx.smsNoLocation}`}
               {incident.incident_reporters?.reporter_phone && (
-                <> Call back: <span className="font-mono font-semibold">{incident.incident_reporters.reporter_phone}</span></>
+                <> {tx.callBackNumber} <span className="font-mono font-semibold">{incident.incident_reporters.reporter_phone}</span></>
               )}
             </p>
           )}
@@ -901,11 +908,11 @@ function DispatchDetail({
         {/* Closing is the "Dispatch queue" back button above; this opens the full page. */}
         <Link
           href={`/operations/dispatch/${incident.id}`}
-          title="Open full incident details"
+          title={tx.detailsTitle}
           className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition-all hover:border-emerald-300 hover:text-emerald-600 active:scale-95 ${FOCUS_RING}`}
         >
           <ExternalLink size={14} aria-hidden="true" />
-          Details
+          {tx.details}
         </Link>
       </div>
 
@@ -923,7 +930,7 @@ function DispatchDetail({
                   <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-800">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <span className="flex-1">{dispatchIssue}</span>
-                    <button type="button" onClick={() => setDispatchIssue(null)} aria-label="Dismiss" className={`shrink-0 rounded text-amber-700 hover:text-amber-900 ${FOCUS_RING}`}>
+                    <button type="button" onClick={() => setDispatchIssue(null)} aria-label={tx.dismiss} className={`shrink-0 rounded text-amber-700 hover:text-amber-900 ${FOCUS_RING}`}>
                       <X size={14} aria-hidden="true" />
                     </button>
                   </div>
@@ -932,8 +939,8 @@ function DispatchDetail({
                 {addingUnit ? (
                   <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-[13px] font-bold text-slate-900">Send another unit</p>
-                      <Button variant="secondary" size="sm" onClick={() => setAddingUnitFor(null)}>Cancel</Button>
+                      <p className="text-[13px] font-bold text-slate-900">{tx.sendAnotherUnit}</p>
+                      <Button variant="secondary" size="sm" onClick={() => setAddingUnitFor(null)}>{tx.cancel}</Button>
                     </div>
                     {/* Closing this view keeps the tracking card; the incident status doesn't change. */}
                     <RecommendationPanel
@@ -944,7 +951,7 @@ function DispatchDetail({
                   </div>
                 ) : canAddUnit ? (
                   <Button variant="secondary" className="w-full" onClick={() => setAddingUnitFor(incident.id)}>
-                    <Truck size={16} aria-hidden="true" /> Send another unit
+                    <Truck size={16} aria-hidden="true" /> {tx.sendAnotherUnit}
                   </Button>
                 ) : null}
               </div>
@@ -981,13 +988,14 @@ function PreDispatchActions({ incidentId, reference, status }: { incidentId: str
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const steps = TAKE_CALL_STEPS[status] ?? null;
+  const tx = useDispatchText();
 
   async function takeCall() {
     if (!steps || working) return;
     const ok = await confirmAction({
-      title: 'Take this call?',
-      text: `${reference} is marked received and acknowledged, so you can choose units. Both go in the incident history.`,
-      confirmText: 'Take this call',
+      title: tx.takeCallQuestion,
+      text: tx.takeCallBody(reference),
+      confirmText: tx.takeCall,
     });
     if (!ok) return;
     setWorking(true);
@@ -998,13 +1006,13 @@ function PreDispatchActions({ incidentId, reference, status }: { incidentId: str
         await update.mutateAsync({ id: incidentId, status: to });
         done += 1;
       }
-      void notify('success', { title: 'Call taken', text: `${reference}: choose units next.` });
+      void notify('success', { title: tx.callTaken, text: tx.callTakenBody(reference) });
     } catch (err) {
-      const reason = (err as Error)?.message ?? 'Status change failed.';
+      const reason = (err as Error)?.message ?? tx.statusChangeFailed;
       // Received went through and Acknowledged did not: the button stays, for the second step only.
-      const message = done > 0 ? `Marked received, but not acknowledged: ${reason} Press Take this call again.` : reason;
+      const message = done > 0 ? tx.halfTakenBody(reason) : reason;
       setError(message);
-      void notify('error', { title: done > 0 ? 'Call only half taken' : 'Call not taken', text: message });
+      void notify('error', { title: done > 0 ? tx.halfTaken : tx.notTaken, text: message });
     } finally {
       setWorking(false);
     }
@@ -1014,16 +1022,16 @@ function PreDispatchActions({ incidentId, reference, status }: { incidentId: str
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       {steps ? (
         <div>
-          <p className="text-[15px] font-bold text-slate-900">New report</p>
-          <p className="mt-0.5 text-[13px] text-slate-600">Take the call to start choosing units.</p>
+          <p className="text-[15px] font-bold text-slate-900">{tx.newReport}</p>
+          <p className="mt-0.5 text-[13px] text-slate-600">{tx.takeCallHint}</p>
         </div>
       ) : (
-        <p className="text-[14px] text-slate-700">No dispatch action for this status.</p>
+        <p className="text-[14px] text-slate-700">{tx.noAction}</p>
       )}
       {error && <p role="alert" className="text-[13px] font-semibold text-red-600">{error}</p>}
       {steps && (
         <Button variant="primary" className="h-12 w-full text-[15px] font-bold shadow-md" loading={working} onClick={() => void takeCall()}>
-          <PhoneCall size={16} aria-hidden="true" /> Take this call
+          <PhoneCall size={16} aria-hidden="true" /> {tx.takeCall}
         </Button>
       )}
     </div>
@@ -1048,6 +1056,7 @@ function RecommendationPanel({
   const { data: availableUnits, isFetching: unitsFetching } = useAvailableUnits();
   const { data: responders = [], isLoading: respondersLoading, isError: respondersError, refetch: refetchResponders } = useResponders({ perPage: 100 });
   const createDispatch = useCreateDispatch();
+  const tx = useDispatchText();
   const [plan, setPlan] = useState<UnitSelectionPlan | null>(null);
   const [unitIds, setUnitIds] = useState<string[]>([]);
   const [crewByUnit, setCrewByUnit] = useState<Record<string, string[]>>({});
@@ -1093,7 +1102,7 @@ function RecommendationPanel({
     for (const r of responders) names.set(r.id, r.full_name);
     return names;
   }, [availableUnits, responders]);
-  const unitLabel = (id: string) => units.get(id)?.label ?? 'Unit';
+  const unitLabel = (id: string) => units.get(id)?.label ?? tx.unit;
 
   // Pre-select once everything the plan reads is fresh (a cached list could miss a
   // unit sent moments ago). Later refetches never overwrite the dispatcher's changes.
@@ -1145,30 +1154,30 @@ function RecommendationPanel({
   /** Escaped summary of what is about to be sent, for the confirmation dialog. */
   function dispatchSummaryHtml(): string {
     const rows = unitIds.map((id) => {
-      const crew = (crewByUnit[id] ?? []).map((c) => crewNames.get(c) ?? 'Responder');
+      const crew = (crewByUnit[id] ?? []).map((c) => crewNames.get(c) ?? tx.responder);
       const type = units.get(id)?.resourceType;
       return `<li class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-        <p class="text-[14px] font-bold text-agap-textMain">${escapeHtml(unitLabel(id))}${type ? ` <span class="font-medium text-agap-hint">· ${escapeHtml(resourceTypeLabel(type))}</span>` : ''}</p>
-        <p class="mt-0.5 text-[13px] text-agap-textMid">${crew.length ? `Crew: ${escapeHtml(crew.join(', '))}` : 'Crew: none selected'}</p>
+        <p class="text-[14px] font-bold text-agap-textMain">${escapeHtml(unitLabel(id))}${type ? ` <span class="font-medium text-agap-hint">· ${escapeHtml(tx.unitTypeName(type))}</span>` : ''}</p>
+        <p class="mt-0.5 text-[13px] text-agap-textMid">${escapeHtml(crew.length ? tx.summaryCrew(crew.join(', ')) : tx.summaryNoCrew)}</p>
       </li>`;
     });
     const header = incident
-      ? `<p class="text-[13px] text-agap-textMid"><span class="font-mono font-semibold text-agap-textMain">${escapeHtml(incident.public_reference)}</span> · ${escapeHtml(titleCase(incident.category))} · ${escapeHtml(priorityLabel(incident.priority))}</p>`
+      ? `<p class="text-[13px] text-agap-textMid"><span class="font-mono font-semibold text-agap-textMain">${escapeHtml(incident.public_reference)}</span> · ${escapeHtml(tx.categoryName(incident.category))} · ${escapeHtml(tx.priorityName(incident.priority))}</p>`
       : '';
     const note = notes.trim()
-      ? `<p class="mt-3 text-[13px] text-agap-textMid"><span class="font-semibold text-agap-textMain">Notes:</span> ${escapeHtml(notes.trim())}</p>`
+      ? `<p class="mt-3 text-[13px] text-agap-textMid"><span class="font-semibold text-agap-textMain">${escapeHtml(tx.summaryNotes)}</span> ${escapeHtml(notes.trim())}</p>`
       : '';
     return `${header}<ul class="mt-3 space-y-2">${rows.join('')}</ul>${note}
-      <p class="mt-3 text-[12px] text-agap-hint">The selected crew receives the assignment on the responder app.</p>`;
+      <p class="mt-3 text-[12px] text-agap-hint">${escapeHtml(tx.summaryFooter)}</p>`;
   }
 
   async function authorize() {
     if (!unitIds.length || sending) return;
     const count = unitIds.length;
     const ok = await confirmAction({
-      title: count > 1 ? `Send ${count} units?` : `Send ${unitLabel(unitIds[0]!)}?`,
+      title: count > 1 ? tx.sendQuestionCount(count) : tx.sendQuestionOne(unitLabel(unitIds[0]!)),
       html: dispatchSummaryHtml(),
-      confirmText: count > 1 ? `Yes, send ${count} units` : 'Yes, send',
+      confirmText: count > 1 ? tx.yesSendCount(count) : tx.yesSend,
       icon: 'warning',
     });
     if (!ok) return;
@@ -1193,43 +1202,43 @@ function RecommendationPanel({
         sent.push(id);
       } catch (err) {
         if (err instanceof ApiError && err.body?.code === INCIDENT_DISPATCH_CHANGED) overtaken = err.message;
-        failure = `${unitLabel(id)}: ${(err as Error)?.message ?? 'Dispatch failed'}`;
+        failure = `${unitLabel(id)}: ${(err as Error)?.message ?? tx.sendFailed}`;
         break;
       }
     }
     setSending(false);
     onBusyChange?.(false);
-    const ref = incident?.public_reference ?? 'the incident';
+    const ref = incident?.public_reference ?? tx.theIncident;
     if (overtaken) {
       // Someone else sent a unit while this form was open. Nothing more goes out; the
       // plan is redone from fresh data so the next choice counts their unit too.
       const message = sent.length
-        ? `Sent ${sent.map(unitLabel).join(', ')}. Stopped there: ${overtaken}`
+        ? tx.sentStopped(sent.map(unitLabel).join(', '), overtaken)
         : overtaken;
       setPlan(null);
       setSeenActiveUnits(null);
       setError(message);
       onPartialDispatch?.(message);
-      void alertMessage({ icon: 'warning', title: 'Someone else sent a unit first', text: message });
+      void alertMessage({ icon: 'warning', title: tx.someoneElseFirst, text: message });
       return;
     }
     if (!failure) {
       onDispatched();
       void notify('success', {
-        title: sent.length > 1 ? `${sent.length} units sent` : `${unitLabel(sent[0]!)} sent`,
-        text: `${sent.map(unitLabel).join(', ')} → ${ref}. Waiting for the crew to accept.`,
+        title: sent.length > 1 ? tx.sentCount(sent.length) : tx.sentOne(unitLabel(sent[0]!)),
+        text: tx.sentBody(sent.map(unitLabel).join(', '), ref),
       });
       return;
     }
     // Units already sent stay sent; the rest stay selected so the dispatcher can retry.
     setUnitIds((prev) => prev.filter((x) => !sent.includes(x)));
-    setError(`${failure} — try another unit.`);
+    setError(tx.tryAnotherUnit(failure));
     if (sent.length) {
-      const message = `Sent ${sent.map(unitLabel).join(', ')}. Not sent — ${failure}. Use “Send another unit” for the rest.`;
+      const message = tx.partlySent(sent.map(unitLabel).join(', '), failure);
       onPartialDispatch?.(message);
-      void alertMessage({ icon: 'warning', title: 'Only some units were sent', text: message });
+      void alertMessage({ icon: 'warning', title: tx.onlySomeSent, text: message });
     } else {
-      void alertMessage({ icon: 'error', title: 'Unit not sent', text: `${failure}. Choose another unit and try again.` });
+      void alertMessage({ icon: 'error', title: tx.unitNotSent, text: tx.unitNotSentBody(failure) });
     }
   }
 
@@ -1247,8 +1256,8 @@ function RecommendationPanel({
         <StepHeading
           id="dispatch-step-units"
           step={1}
-          title="Choose units"
-          hint={preselected ? 'Suggested units are already selected.' : 'Select one or more units.'}
+          title={tx.chooseUnits}
+          hint={preselected ? tx.suggestedPreselected : tx.selectUnits}
         />
         <UnitsNeeded plan={plan} />
 
@@ -1258,13 +1267,13 @@ function RecommendationPanel({
           </div>
         ) : isError ? (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center">
-            <p className="text-[13px] font-medium text-red-700">Couldn&apos;t load suggested units.</p>
-            <Button variant="secondary" size="sm" className="mt-3 bg-white" onClick={() => void refetch()}>Try again</Button>
+            <p className="text-[13px] font-medium text-red-700">{tx.suggestionsFailed}</p>
+            <Button variant="secondary" size="sm" className="mt-3 bg-white" onClick={() => void refetch()}>{tx.tryAgain}</Button>
           </div>
         ) : showFallback ? (
           <FallbackUnits units={availableUnits ?? []} selectedIds={unitIds} onToggle={toggleUnit} />
         ) : (
-          <ul className="space-y-2" aria-label="Suggested units">
+          <ul className="space-y-2" aria-label={tx.suggestedUnits}>
             {ranked.map((r) => (
               <li key={r.resourceId}>
                 <RecommendationRow rec={r} selected={unitIds.includes(r.resourceId)} onSelect={() => toggleUnit(r.resourceId)} />
@@ -1278,15 +1287,15 @@ function RecommendationPanel({
 
       {/* ── Step 2: crew ── */}
       <section aria-labelledby="dispatch-step-crew" className="space-y-3">
-        <StepHeading id="dispatch-step-crew" step={2} title="Check the crew" hint="Only the crew gets the alert on their phone." />
+        <StepHeading id="dispatch-step-crew" step={2} title={tx.checkCrew} hint={tx.checkCrewHint} />
         {unitIds.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 px-4 py-3 text-[13px] text-slate-600">Choose a unit first.</p>
+          <p className="rounded-xl border border-dashed border-slate-300 px-4 py-3 text-[13px] text-slate-600">{tx.chooseUnitFirst}</p>
         ) : (
           <SelectedUnits
             unitIds={unitIds}
             crewByUnit={crewByUnit}
             unitLabel={unitLabel}
-            crewName={(id) => crewNames.get(id) ?? 'Responder'}
+            crewName={(id) => crewNames.get(id) ?? tx.responder}
             homeCrewCount={(id) => units.get(id)?.crewIds.length ?? 0}
             editing={target}
             onEdit={(id) => setCrewTarget((open) => (open === id ? null : id))}
@@ -1295,17 +1304,17 @@ function RecommendationPanel({
             {respondersLoading ? (
               <div className="flex items-center justify-center gap-2 py-6 text-[12px] font-medium text-slate-500">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />
-                Loading availability…
+                {tx.loadingAvailability}
               </div>
             ) : respondersError ? (
               <div className="space-y-3 py-4 text-center">
-                <p className="text-[13px] font-medium text-red-600">Couldn&apos;t load responders.</p>
-                <Button variant="secondary" size="sm" className="bg-white shadow-sm" onClick={() => void refetchResponders()}>Retry</Button>
+                <p className="text-[13px] font-medium text-red-600">{tx.respondersFailed}</p>
+                <Button variant="secondary" size="sm" className="bg-white shadow-sm" onClick={() => void refetchResponders()}>{tx.retry}</Button>
               </div>
             ) : availableResponders.length === 0 ? (
               <div className="space-y-1.5 py-5 text-center">
-                <p className="text-[13px] font-bold text-slate-700">No crew is free right now.</p>
-                <p className="text-[12px] text-slate-600">Crew appear here when they set themselves Available in the app.</p>
+                <p className="text-[13px] font-bold text-slate-700">{tx.noCrewFree}</p>
+                <p className="text-[12px] text-slate-600">{tx.noCrewFreeBody}</p>
               </div>
             ) : (
               availableResponders.map((r) => {
@@ -1330,7 +1339,7 @@ function RecommendationPanel({
                     <div className="min-w-0 flex-1">
                       <p className={`truncate text-[13px] font-bold ${selected ? 'text-emerald-900' : 'text-slate-900'}`}>{r.full_name}</p>
                       {r.organization && <p className="truncate text-[12px] font-medium text-slate-500 mt-0.5">{r.organization.name}</p>}
-                      {onUnit && <p className="truncate text-[12px] font-semibold text-amber-700 mt-0.5">Now on {unitLabel(onUnit)}: picking moves them here</p>}
+                      {onUnit && <p className="truncate text-[12px] font-semibold text-amber-700 mt-0.5">{tx.nowOn(unitLabel(onUnit))}</p>}
                     </div>
                   </button>
                 );
@@ -1344,17 +1353,17 @@ function RecommendationPanel({
 
       {/* ── Step 3: send ── */}
       <section aria-labelledby="dispatch-step-send" className="space-y-3">
-        <StepHeading id="dispatch-step-send" step={3} title="Send" />
+        <StepHeading id="dispatch-step-send" step={3} title={tx.send} />
         {showNotes || notes ? (
           <div className="space-y-1.5">
             <label htmlFor="dispatch-notes" className="block text-[13px] font-bold text-slate-700">
-              Note for the crew <span className="ml-1 font-normal text-slate-500">(optional)</span>
+              {tx.noteLabel} <span className="ml-1 font-normal text-slate-500">{tx.optional}</span>
             </label>
             <textarea
               id="dispatch-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Approach from MacArthur Highway"
+              placeholder={tx.notePlaceholder}
               rows={2}
               autoFocus={showNotes && !notes}
               className="w-full resize-none rounded-xl border border-slate-300 bg-white px-4 py-3 text-[14px] font-medium text-slate-900 shadow-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all"
@@ -1366,7 +1375,7 @@ function RecommendationPanel({
             onClick={() => setShowNotes(true)}
             className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-emerald-700 hover:bg-emerald-50 ${FOCUS_RING}`}
           >
-            <Plus size={15} aria-hidden="true" /> Add a note for the crew
+            <Plus size={15} aria-hidden="true" /> {tx.addNote}
           </button>
         )}
         {error && <p role="alert" className="text-[13px] font-semibold text-red-600">{error}</p>}
@@ -1379,15 +1388,16 @@ function RecommendationPanel({
           onClick={() => void authorize()}
         >
           <Siren size={16} aria-hidden="true" />
-          {unitIds.length === 0 ? 'Send units' : unitIds.length > 1 ? `Send ${unitIds.length} units` : `Send ${unitLabel(unitIds[0]!)}`}
+          {unitIds.length === 0 ? tx.sendUnits : unitIds.length > 1 ? tx.sendCount(unitIds.length) : tx.sendOne(unitLabel(unitIds[0]!))}
         </Button>
-        {unitIds.length === 0 && <p className="text-center text-[12px] text-slate-500">Choose at least one unit to send.</p>}
+        {unitIds.length === 0 && <p className="text-center text-[12px] text-slate-500">{tx.chooseAtLeastOne}</p>}
       </section>
     </div>
   );
 }
 
 function StepHeading({ id, step, title, hint }: { id: string; step: number; title: string; hint?: string | undefined }): JSX.Element {
+  const tx = useDispatchText();
   return (
     <div className="flex items-start gap-2.5">
       <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[12px] font-bold text-white">
@@ -1395,7 +1405,7 @@ function StepHeading({ id, step, title, hint }: { id: string; step: number; titl
       </span>
       <div className="min-w-0">
         <h3 id={id} className="text-[15px] font-bold leading-6 text-slate-900">
-          <span className="sr-only">Step {step}: </span>{title}
+          <span className="sr-only">{tx.stepSr(step)}</span>{title}
         </h3>
         {hint && <p className="text-[12px] text-slate-600">{hint}</p>}
       </div>
@@ -1406,14 +1416,15 @@ function StepHeading({ id, step, title, hint }: { id: string; step: number; titl
 function RecommendationRow({ rec, selected, onSelect }: { rec: ResourceRecommendation; selected: boolean; onSelect: () => void; }): JSX.Element {
   const required = rec.requiredCapabilities.length;
   const matched = rec.matchedCapabilities.length;
+  const tx = useDispatchText();
   // Equipment / skills the incident needs (MOD-29). Icon + text, never colour alone.
   const skills =
     required === 0
       ? null
       : matched >= required
-        ? { text: 'Has the needed skills', cls: 'text-emerald-700', Icon: CheckCircle2 }
-        : { text: `Has ${matched} of ${required} needed skills`, cls: matched > 0 ? 'text-amber-700' : 'text-red-700', Icon: AlertTriangle };
-  const distance = rec.distanceMeters == null ? 'Distance unknown' : `${km(rec.distanceMeters)} away`;
+        ? { text: tx.hasSkills, cls: 'text-emerald-700', Icon: CheckCircle2 }
+        : { text: tx.hasSomeSkills(matched, required), cls: matched > 0 ? 'text-amber-700' : 'text-red-700', Icon: AlertTriangle };
+  const distance = rec.distanceMeters == null ? tx.distanceUnknown : tx.away(km(rec.distanceMeters));
   const TypeIcon = resourceTypeIcon(rec.resourceType);
 
   return (
@@ -1443,11 +1454,11 @@ function RecommendationRow({ rec, selected, onSelect }: { rec: ResourceRecommend
           <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
             rec.rank === 1 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'
           }`}>
-            {rankLabel(rec.rank)}
+            {rec.rank === 1 ? tx.bestMatch : tx.nthChoice(rec.rank)}
           </span>
         </span>
         <span className="mt-0.5 block text-[13px] text-slate-600">
-          {resourceTypeLabel(rec.resourceType)} · {distance}
+          {tx.unitTypeName(rec.resourceType)} · {distance}
         </span>
         {skills && (
           <span className={`mt-0.5 flex items-center gap-1 text-[12px] font-semibold ${skills.cls}`}>
@@ -1458,14 +1469,6 @@ function RecommendationRow({ rec, selected, onSelect }: { rec: ResourceRecommend
       <SelectMark selected={selected} />
     </button>
   );
-}
-
-/** Suggested order in words: "Best match", "2nd choice", "3rd choice"… */
-function rankLabel(rank: number): string {
-  if (rank === 1) return 'Best match';
-  const tens = rank % 100;
-  const suffix = tens >= 11 && tens <= 13 ? 'th' : rank % 10 === 2 ? 'nd' : rank % 10 === 3 ? 'rd' : rank % 10 === 1 ? 'st' : 'th';
-  return `${rank}${suffix} choice`;
 }
 
 /** Round check on the right of a selectable row: filled when selected (shape + colour). */
@@ -1480,22 +1483,24 @@ function SelectMark({ selected }: { selected: boolean }): JSX.Element {
 /** The reasons behind the suggestions, folded away until asked for. */
 function WhySuggested({ plan, ranked }: { plan: UnitSelectionPlan | null; ranked: ResourceRecommendation[] }): JSX.Element {
   const needs = plan?.needs.filter((n) => n.need.reasons.length > 0) ?? [];
+  const tx = useDispatchText();
+  // The reasons themselves come from the shared rules and the server, in English.
   return (
     <details className="group rounded-xl border border-slate-200 bg-white">
       <summary className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 ${FOCUS_RING} [&::-webkit-details-marker]:hidden`}>
         <span className="flex items-center gap-2">
-          <Info size={15} className="text-slate-500" aria-hidden="true" /> Why these units?
+          <Info size={15} className="text-slate-500" aria-hidden="true" /> {tx.whyTheseUnits}
         </span>
         <ChevronDown size={15} className="text-slate-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </summary>
       <div className="space-y-3 border-t border-slate-100 px-4 py-3 text-[13px] leading-relaxed text-slate-700">
         {needs.length > 0 && (
           <div>
-            <p className="font-semibold text-slate-900">From the report</p>
+            <p className="font-semibold text-slate-900">{tx.fromReport}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {needs.map((n) => (
                 <li key={n.need.resourceType}>
-                  <span className="font-medium">{resourceTypeLabel(n.need.resourceType)}:</span> {n.need.reasons.join(' · ')}
+                  <span className="font-medium">{tx.unitTypeName(n.need.resourceType)}:</span> {n.need.reasons.join(' · ')}
                 </li>
               ))}
             </ul>
@@ -1503,7 +1508,7 @@ function WhySuggested({ plan, ranked }: { plan: UnitSelectionPlan | null; ranked
         )}
         {ranked.length > 0 && (
           <div>
-            <p className="font-semibold text-slate-900">Each unit</p>
+            <p className="font-semibold text-slate-900">{tx.eachUnit}</p>
             <ul className="mt-1 space-y-1">
               {ranked.map((r) => (
                 <li key={r.resourceId}>
@@ -1513,19 +1518,20 @@ function WhySuggested({ plan, ranked }: { plan: UnitSelectionPlan | null; ranked
             </ul>
           </div>
         )}
-        <p className="text-[12px] text-slate-500">Suggestions only. You decide which units to send.</p>
+        <p className="text-[12px] text-slate-500">{tx.suggestionsOnly}</p>
       </div>
     </details>
   );
 }
 
 function FallbackUnits({ units, selectedIds, onToggle }: { units: { id: string; name: string; call_sign: string | null; resource_type: string; base_barangay: string | null }[]; selectedIds: string[]; onToggle: (id: string) => void; }): JSX.Element {
+  const tx = useDispatchText();
   if (units.length === 0) {
-    return <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-800">No unit is ready right now.</div>;
+    return <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-800">{tx.noUnitReady}</div>;
   }
   return (
     <div className="space-y-2">
-      <p className="text-[13px] text-slate-600">No suggestions for this report. Ready units:</p>
+      <p className="text-[13px] text-slate-600">{tx.noSuggestionsReady}</p>
       {units.map((u) => {
         const selected = selectedIds.includes(u.id);
         const TypeIcon = resourceTypeIcon(u.resource_type);
@@ -1543,7 +1549,7 @@ function FallbackUnits({ units, selectedIds, onToggle }: { units: { id: string; 
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] font-bold text-slate-900">{u.call_sign ?? u.name}</span>
               <span className="block text-[13px] text-slate-600">
-                {resourceTypeLabel(u.resource_type)}{u.base_barangay ? ` · ${u.base_barangay}` : ''}
+                {tx.unitTypeName(u.resource_type)}{u.base_barangay ? ` · ${u.base_barangay}` : ''}
               </span>
             </span>
             <SelectMark selected={selected} />
@@ -1562,40 +1568,41 @@ function FallbackUnits({ units, selectedIds, onToggle }: { units: { id: string; 
  * report are under "Why these units?".
  */
 function UnitsNeeded({ plan }: { plan: UnitSelectionPlan | null }): JSX.Element {
+  const tx = useDispatchText();
   return (
-    <div aria-label="Units this report needs" role="group" className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+    <div aria-label={tx.reportNeedsLabel} role="group" className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
       <p className="flex items-center gap-1.5 text-[13px] font-semibold text-emerald-900">
-        <ClipboardList size={15} className="shrink-0 text-emerald-700" aria-hidden="true" /> This report needs
+        <ClipboardList size={15} className="shrink-0 text-emerald-700" aria-hidden="true" /> {tx.reportNeeds}
       </p>
       {!plan ? (
         <Skeleton className="mt-2 h-8 w-full rounded-lg" />
       ) : plan.needs.length === 0 ? (
-        <p className="mt-1 text-[13px] text-slate-700">No unit type suggested. Choose units below.</p>
+        <p className="mt-1 text-[13px] text-slate-700">{tx.noTypeSuggested}</p>
       ) : (
         <ul className="mt-2 flex flex-wrap gap-2">
           {plan.needs.map((n) => {
             const wanted = Math.max(0, n.need.count - n.responding);
             const status =
               n.short > 0 && n.unitIds.length === 0
-                ? { text: 'none free', cls: 'text-red-700', Icon: AlertTriangle }
+                ? { text: tx.noneFree, cls: 'text-red-700', Icon: AlertTriangle }
                 : n.short > 0
-                  ? { text: `only ${n.unitIds.length} of ${wanted} free`, cls: 'text-amber-800', Icon: AlertTriangle }
+                  ? { text: tx.onlyFree(n.unitIds.length, wanted), cls: 'text-amber-800', Icon: AlertTriangle }
                   : wanted === 0
-                    ? { text: 'already on the way', cls: 'text-blue-700', Icon: Truck }
-                    : { text: 'selected', cls: 'text-emerald-700', Icon: CheckCircle2 };
+                    ? { text: tx.alreadyOnWay, cls: 'text-blue-700', Icon: Truck }
+                    : { text: tx.selected, cls: 'text-emerald-700', Icon: CheckCircle2 };
             return (
               <li key={n.need.resourceType} className="flex flex-wrap items-center gap-x-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[13px] ring-1 ring-inset ring-emerald-200">
-                <span className="font-bold text-slate-900">{n.need.count} × {resourceTypeLabel(n.need.resourceType)}</span>
+                <span className="font-bold text-slate-900">{n.need.count} × {tx.unitTypeName(n.need.resourceType)}</span>
                 <span className={`flex items-center gap-1 font-semibold ${status.cls}`}>
                   <status.Icon size={13} aria-hidden="true" /> {status.text}
                 </span>
                 {n.alternativeUsed && (
                   <span className="text-amber-800">
-                    · no {resourceTypeLabel(n.need.resourceType).toLowerCase()} free, using {resourceTypeLabel(n.alternativeUsed).toLowerCase()}
+                    {tx.usingInstead(tx.unitTypeName(n.need.resourceType), tx.unitTypeName(n.alternativeUsed))}
                   </span>
                 )}
                 {n.responding > 0 && wanted > 0 && (
-                  <span className="text-blue-700">· {n.responding} on the way</span>
+                  <span className="text-blue-700">{tx.onTheWayCount(n.responding)}</span>
                 )}
               </li>
             );
@@ -1624,8 +1631,9 @@ function SelectedUnits({
   /** The free-crew list, shown under the unit being edited. */
   picker: ReactNode;
 }): JSX.Element {
+  const tx = useDispatchText();
   return (
-    <ul className="space-y-2" aria-label={`${unitIds.length} selected unit${unitIds.length === 1 ? '' : 's'}`}>
+    <ul className="space-y-2" aria-label={tx.selectedUnitsLabel(unitIds.length)}>
       {unitIds.map((id) => {
         const crew = crewByUnit[id] ?? [];
         const open = editing === id;
@@ -1648,7 +1656,7 @@ function SelectedUnits({
                   <p className="text-[13px] text-slate-700">{crew.map(crewName).join(', ')}</p>
                 ) : (
                   <p className="text-[13px] font-medium text-amber-900">
-                    {homeCrewCount(id) > 0 ? 'Usual crew is off duty.' : 'No crew yet.'} Add crew so the unit gets the alert.
+                    {homeCrewCount(id) > 0 ? tx.usualCrewOff : tx.noCrewYet} {tx.addCrewSoAlert}
                   </p>
                 )}
               </div>
@@ -1662,14 +1670,14 @@ function SelectedUnits({
                 }`}
               >
                 {open ? <CheckCircle2 size={14} aria-hidden="true" /> : <UserCheck size={14} aria-hidden="true" />}
-                {open ? 'Done' : crew.length ? 'Change crew' : 'Add crew'}
+                {open ? tx.done : crew.length ? tx.changeCrew : tx.addCrew}
               </button>
             </div>
             {open && (
               <div
                 id={`dispatch-crew-${id}`}
                 role="group"
-                aria-label={`Crew for ${unitLabel(id)}`}
+                aria-label={tx.crewFor(unitLabel(id))}
                 className="max-h-64 space-y-2 overflow-y-auto border-t border-slate-100 bg-slate-50/60 p-3 scrollbar-thin"
               >
                 {picker}
