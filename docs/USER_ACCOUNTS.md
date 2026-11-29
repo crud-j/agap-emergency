@@ -32,8 +32,8 @@ Citizen and guest reporter accounts are excluded, except the seeded demo citizen
 
 ## Credentials at a glance
 
-- **Shared dev password (all seeded operational accounts except the admin):** `AgapDev2026!`
-- **System Administrator password:** value of `INITIAL_ADMIN_PASSWORD` in `.env` (placeholder default: `ChangeThisPasswordImmediately!`).
+- **Shared dev password (all seeded accounts, the admin included):** `AgapDev2026!`
+- **System Administrator:** `justinesolimanr08@gmail.com`. Every seed (re-seed included) puts it back on `AgapDev2026!`, and `pnpm db:rotate-seeded-passwords` leaves it alone.
 - **Login:** email + password. Web → Operations Center at `http://localhost:3001/login`. Mobile → responders sign in with email + password (reuses the same auth; no separate rescuer login).
 
 ---
@@ -47,9 +47,9 @@ actually enforce access.
 
 | # | Role | Name | Email (login) | Password | Organization | Lands on |
 |---|---|---|---|---|---|---|
-| 1 | System Administrator | System Administrator | `admin@agap.local` *(= `INITIAL_ADMIN_EMAIL`)* | `INITIAL_ADMIN_PASSWORD` | — (platform) | Dashboard: system health |
+| 1 | System Administrator | System Administrator | `justinesolimanr08@gmail.com` | `AgapDev2026!` | — (platform) | Dashboard: system health |
 | 2 | Supervisor | Roberto Reyes | `supervisor@mdrrmo.bocaue.gov.ph` | `AgapDev2026!` ¹ | MDRRMO Bocaue | Dashboard: Operations Oversight |
-| 3 | Dispatcher | Juan dela Cruz | `dispatcher1@mdrrmo.bocaue.gov.ph` | `AgapDev2026!` ¹ | MDRRMO Bocaue | Dispatch |
+| 3 | Dispatcher | Juan dela Cruz | `dispatcher1@mdrrmo.bocaue.8gov.ph` | `AgapDev2026!` ¹ | MDRRMO Bocaue | Dispatch |
 | 4 | Dispatcher | Maria Santos | `dispatcher2@mdrrmo.bocaue.gov.ph` | `AgapDev2026!` | MDRRMO Bocaue | Dispatch |
 | 5 | Announcements Publisher | LGU Information Officer (Office of the Mayor) | `announcements@lgu.bocaue.gov.ph` | `AgapDev2026!` ¹ | — (LGU, no membership) | Dashboard: Municipal Overview |
 | 6 | Org Administrator | Elena Villanueva | `orgadmin@mdrrmo.bocaue.gov.ph` | `AgapDev2026!` | MDRRMO Bocaue | Dashboard: organization |
@@ -98,8 +98,8 @@ hospital user +639171234007, publisher +639171234008, org admin +639171234009.
 ## Accounts by role
 
 ### 🛡️ System Administrator
-- **Account:** `admin@agap.local` (overridable via `INITIAL_ADMIN_EMAIL`).
-- **Password:** `INITIAL_ADMIN_PASSWORD` (env).
+- **Account:** `justinesolimanr08@gmail.com` (fixed in `backend/prisma/seed/seed.ts`).
+- **Password:** `AgapDev2026!`, reset on every seed.
 - **Authority (MOD-47/49):** platform-wide — manage accounts, roles, system config, health. **No operational authority** (no dispatch, triage, escalation or surge); see the [role spec](AGAP_Role_Rules_and_Dashboard_Content.md) §5.
 - **Surface:** Operations Center → Dashboard (system health) and the Administration pages (`/administration/users`, `/permissions`, `/barangays`, `/security`, `/integrations`, `/config`), plus the Audit Log. Incident chat is read-only.
 

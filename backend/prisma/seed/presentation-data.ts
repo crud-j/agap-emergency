@@ -506,6 +506,19 @@ export async function seedPresentationData(prisma: PrismaClient, ctx: Presentati
     for (const p of withRef) {
       const pt = points.get(p.barangay)!.shift()!;
       const s = p.stamps;
+      // A live report saved while the seed runs takes the next free number, which this seed
+      // numbers too. Say so plainly instead of a bare P2002.
+      const taken = await prisma.incident.findFirst({
+        where: { public_reference: p.reference, id: { not: p.id } },
+        select: { created_at: true },
+      });
+      if (taken) {
+        throw new Error(
+          `${p.reference} was taken at ${taken.created_at.toISOString()} by an incident the seed did not make ` +
+            '(a live report reached the server while seeding). Stop the backend or wait for quiet, then run ' +
+            'pnpm db:reset-data; pnpm db:seed again.',
+        );
+      }
       await prisma.incident.upsert({
         where: { id: p.id },
         update: {},

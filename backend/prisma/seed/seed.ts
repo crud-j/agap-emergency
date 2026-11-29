@@ -22,6 +22,13 @@ const prisma = new PrismaClient({ adapter });
 const DEV_PASSWORD = 'AgapDev2026!';
 
 /**
+ * The System Administrator. Fixed on purpose (not read from .env): every seed, including a
+ * re-seed of an existing database, puts this account back on DEV_PASSWORD.
+ * scripts/rotate-seeded-passwords.ts leaves it alone.
+ */
+const SEED_ADMIN_EMAIL = 'justinesolimanr08@gmail.com';
+
+/**
  * A seeded citizen passed the PhilHealth ID check (plan §8). Fixed values, so re-seeding changes
  * nothing. is_phone_verified matters: the cleanup job releases claims of unconfirmed phones.
  */
@@ -31,23 +38,18 @@ async function main() {
   console.log('Seeding AGAP database...');
 
   const devHash = await bcrypt.hash(DEV_PASSWORD, 12);
-  const adminHash = await bcrypt.hash(
-    process.env['INITIAL_ADMIN_PASSWORD'] ?? 'ChangeThisPasswordImmediately!',
-    12,
-  );
-
   // ── Users ──────────────────────────────────────────────────────────────────
 
   const admin = await prisma.user.upsert({
-    where: { email: process.env['INITIAL_ADMIN_EMAIL'] ?? 'admin@agap.local' },
-    update: {},
+    where: { email: SEED_ADMIN_EMAIL },
+    update: { password_hash: devHash, must_change_password: false, status: user_status.ACTIVE },
     create: {
       full_name: 'System Administrator',
-      email: process.env['INITIAL_ADMIN_EMAIL'] ?? 'admin@agap.local',
-      password_hash: adminHash,
+      email: SEED_ADMIN_EMAIL,
+      password_hash: devHash,
       role: user_role.SYSTEM_ADMINISTRATOR,
       status: user_status.ACTIVE,
-      must_change_password: true,
+      must_change_password: false,
       is_email_verified: true,
       barangay: 'Poblacion',
     },
@@ -1114,8 +1116,8 @@ async function main() {
   // ── Summary ────────────────────────────────────────────────────────────────
 
   console.log('\nAGAP seed complete.');
-  console.log('  Admin:', process.env['INITIAL_ADMIN_EMAIL'] ?? 'admin@agap.local');
-  console.log('  Dev password (all other users):', DEV_PASSWORD);
+  console.log('  Admin:', SEED_ADMIN_EMAIL);
+  console.log('  Dev password (all users, admin included):', DEV_PASSWORD);
   console.log('  Organizations: MDRRMO Bocaue, BFP Bocaue, Bocaue General Hospital');
   console.log('  Resources: 3 ambulances, 1 rescue boat, 2 fire trucks, 1 rescue truck');
   console.log('  Capabilities: 13 (MOD-29) assigned to all 7 units');
@@ -1123,7 +1125,7 @@ async function main() {
   console.log('  Incidents: current shift (8) + 30 days of history, numbered INC-<year>-000001 on');
   console.log('  Announcements: 3 published, 2 archived, 1 CRITICAL awaiting Supervisor approval');
   console.log('\n  One account per role (dev password above unless noted):');
-  console.log('    SYSTEM_ADMINISTRATOR   : admin@agap.local (INITIAL_ADMIN_PASSWORD)');
+  console.log('    SYSTEM_ADMINISTRATOR   : ' + SEED_ADMIN_EMAIL + ' (reset to the dev password on every seed)');
   console.log('    DISPATCHER             : dispatcher1@mdrrmo.bocaue.gov.ph');
   console.log('    SUPERVISOR             : supervisor@mdrrmo.bocaue.gov.ph');
   console.log('    RESPONDER              : responder1@mdrrmo.bocaue.gov.ph (ALPHA-1, MDRRMO Ambulance 1)');

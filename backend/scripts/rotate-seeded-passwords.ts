@@ -19,6 +19,8 @@ import * as bcrypt from 'bcryptjs';
 /** Passwords that appear in plain text in this repository (seed defaults). */
 const PUBLIC_PASSWORDS = ['AgapDev2026!', '@L03e1t3!@', 'ChangeThisPasswordImmediately!'];
 const MIN_LENGTH = 12;
+/** Kept on the dev password on purpose (same value as SEED_ADMIN_EMAIL in prisma/seed/seed.ts). */
+const KEEP_SEED_PASSWORD = ['justinesolimanr08@gmail.com'];
 
 async function main(): Promise<void> {
   const newPassword = process.env['NEW_DEMO_PASSWORD'] ?? '';
@@ -41,6 +43,7 @@ async function main(): Promise<void> {
 
     const exposed: typeof users = [];
     for (const user of users) {
+      if (user.email && KEEP_SEED_PASSWORD.includes(user.email)) continue;
       for (const candidate of PUBLIC_PASSWORDS) {
         if (await bcrypt.compare(candidate, user.password_hash as string)) {
           exposed.push(user);
