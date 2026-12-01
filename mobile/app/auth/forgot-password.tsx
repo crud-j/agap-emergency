@@ -24,7 +24,7 @@ export default function ForgotPasswordScreen() {
 
   async function handleSend() {
     const normalized = phone.trim().startsWith('+63') ? phone.trim() : `+63${phone.trim().replace(/^0/, '')}`;
-    if (!PHONE_REGEX.test(phone.trim()) && !phone.trim().startsWith('+63')) {
+    if (!PHONE_REGEX.test(phone.trim())) {
       setError('Enter a valid Philippine mobile number (e.g. 09XX XXX XXXX).');
       return;
     }
@@ -67,6 +67,7 @@ export default function ForgotPasswordScreen() {
                 placeholder={t.forgotPassword.mobilePlaceholder}
                 placeholderTextColor="#9CA3AF"
                 keyboardType="phone-pad"
+                maxLength={11}
                 value={phone}
                 onChangeText={(v) => { setPhone(v.replace(/\D/g, '')); setError(''); }}
                 onFocus={() => setIsFocused(true)}

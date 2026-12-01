@@ -49,7 +49,7 @@ const registerSchema = z.object({
   firstName:       z.string().min(1, 'Enter your first name.').max(100),
   middleName:      z.string().max(100).optional(),
   suffix:          z.string().max(10).optional(),
-  phoneNumber:     z.string().regex(/^09\d{9}$/, 'Enter a valid PH number (e.g. 09171234567).'),
+  phoneNumber:     z.string().regex(/^(\+63|0)9\d{9}$/, 'Enter a valid PH number (e.g. 09171234567).'),
   email:           z.string().email('Enter a valid email address.').optional().or(z.literal('')),
   password:        z.string()
     .min(8, 'Use at least 8 characters.')
@@ -805,6 +805,7 @@ export default function RegistrationScreen() {
                   placeholder="09XX XXX XXXX"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="phone-pad"
+                  maxLength={11}
                   value={mobileNumber}
                   onChangeText={(t) => setMobileNumber(t.replace(/\D/g, ''))}
                   onFocus={() => setFocusedField('mobile')}
