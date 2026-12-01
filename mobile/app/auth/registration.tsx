@@ -15,6 +15,7 @@ import {
   Modal,
   Animated,
   Linking,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -172,6 +173,8 @@ export default function RegistrationScreen() {
   const [fieldErrors, setFieldErrors]       = useState<Record<string, string>>({});
   const [apiError, setApiError]             = useState('');
   const [showModal, setShowModal]           = useState(false);
+  const [showTos, setShowTos]               = useState(false);
+  const [showPrivacy, setShowPrivacy]       = useState(false);
   const [isSuccess, setIsSuccess]           = useState(false);
   const [submittedPhone, setSubmittedPhone] = useState('');
   const checkScale  = useRef(new Animated.Value(0)).current;
@@ -946,8 +949,8 @@ export default function RegistrationScreen() {
               <View style={styles.termsTextContent}>
                 <Text style={styles.termsPrimaryText}>
                   I have read and agree to the{' '}
-                  <Text style={styles.linkText}>Terms of Service</Text> and{' '}
-                  <Text style={styles.linkText}>Privacy Policy.</Text>
+                  <Text style={styles.linkText} onPress={() => setShowTos(true)}>Terms of Service</Text> and{' '}
+                  <Text style={styles.linkText} onPress={() => setShowPrivacy(true)}>Privacy Policy.</Text>
                 </Text>
                 <Text style={styles.termsSubText}>
                   Your information will be used only for emergency response and will be kept secure and confidential.
@@ -1079,11 +1082,162 @@ export default function RegistrationScreen() {
           </Animated.View>
         </View>
       </Modal>
+
+      {/* ── Terms of Service Modal ── */}
+      <Modal visible={showTos} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setShowTos(false)}>
+        <View style={styles.legalOverlay}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setShowTos(false)} />
+          <View style={styles.legalSheet}>
+            <View style={styles.legalHandleBar}><View style={styles.legalHandle} /></View>
+            <View style={styles.legalHeader}>
+              <Text style={styles.legalHeaderTitle}>Terms of Service</Text>
+              <TouchableOpacity onPress={() => setShowTos(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Ionicons name="close" size={22} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.legalScroll} contentContainerStyle={styles.legalContent} showsVerticalScrollIndicator={false}>
+              <Text style={styles.legalMeta}>Bocaue MDRRMO · LGU Bocaue, Bulacan · Effective December 1, 2026</Text>
+
+              <Text style={styles.legalSectionTitle}>1. About AGAP</Text>
+              <Text style={styles.legalBody}>AGAP (GPS-Based Mobile Emergency Alert System) is operated by the Municipal Disaster Risk Reduction and Management Office (MDRRMO) of the Local Government Unit of Bocaue, Bulacan. It connects citizens with emergency responders for medical, fire, flood, rescue, and other emergencies within Bocaue and surrounding areas.</Text>
+              <Text style={styles.legalBody}>AGAP supplements — but does not replace — 911 or the MDRRMO emergency hotline. If you are in immediate life-threatening danger, call 911 immediately.</Text>
+
+              <Text style={styles.legalSectionTitle}>2. Who May Use AGAP</Text>
+              <Text style={styles.legalBody}>AGAP is available to residents, visitors, and workers in Bocaue, Bulacan and surrounding municipalities. You must be at least 15 years old to register. Parents or guardians may register on behalf of minors. By registering, you confirm that the information you provide is accurate and complete.</Text>
+
+              <Text style={styles.legalSectionTitle}>3. Permitted Use</Text>
+              <Text style={styles.legalBody}>You may use AGAP to:</Text>
+              <Text style={styles.legalBullet}>• Report a genuine emergency and request dispatch of responders</Text>
+              <Text style={styles.legalBullet}>• Provide your location and incident details to MDRRMO dispatchers</Text>
+              <Text style={styles.legalBullet}>• Track the real-time status of your submitted emergency report</Text>
+              <Text style={styles.legalBullet}>• Communicate with assigned responders during an active incident</Text>
+              <Text style={styles.legalBullet}>• Receive municipal emergency announcements and public safety advisories</Text>
+
+              <Text style={styles.legalSectionTitle}>4. Prohibited Use</Text>
+              <Text style={styles.legalBody}>You must not:</Text>
+              <Text style={styles.legalBullet}>• Submit false, prank, or malicious emergency reports</Text>
+              <Text style={styles.legalBullet}>• Impersonate another person or use another person's account</Text>
+              <Text style={styles.legalBullet}>• Interfere with emergency communications or dispatch operations</Text>
+              <Text style={styles.legalBullet}>• Use AGAP for any purpose other than legitimate emergency reporting or readiness</Text>
+              <Text style={styles.legalBody}>Filing a false emergency report may violate Philippine law, including the Revised Penal Code. Violations may result in account suspension, referral to authorities, or legal action.</Text>
+
+              <Text style={styles.legalSectionTitle}>5. Location Data</Text>
+              <Text style={styles.legalBody}>AGAP requires your GPS location to dispatch the nearest available responders. By using AGAP, you consent to the capture and transmission of your location to MDRRMO during an active emergency report. Location data is used solely for dispatch and emergency coordination purposes.</Text>
+
+              <Text style={styles.legalSectionTitle}>6. Service Limitations</Text>
+              <Text style={styles.legalBody}>Response times depend on responder availability, traffic, weather, and other factors outside MDRRMO's control. AGAP and MDRRMO do not guarantee a specific response time. The system may be temporarily unavailable during major network outages or large-scale disaster events. In such cases, call 911 or the MDRRMO hotline directly.</Text>
+
+              <Text style={styles.legalSectionTitle}>7. Account Security</Text>
+              <Text style={styles.legalBody}>You are responsible for the confidentiality of your password and the security of your account. Do not share your login credentials. Report any suspected unauthorized access to MDRRMO immediately.</Text>
+
+              <Text style={styles.legalSectionTitle}>8. Suspension and Termination</Text>
+              <Text style={styles.legalBody}>MDRRMO reserves the right to suspend or permanently terminate accounts that violate these Terms, misuse the emergency system, or engage in conduct harmful to emergency operations or other users.</Text>
+
+              <Text style={styles.legalSectionTitle}>9. Governing Law</Text>
+              <Text style={styles.legalBody}>These Terms are governed by the laws of the Republic of the Philippines, including Republic Act No. 10121 (Philippine Disaster Risk Reduction and Management Act of 2010) and the Data Privacy Act of 2012 (RA 10173).</Text>
+
+              <Text style={styles.legalSectionTitle}>10. Contact</Text>
+              <Text style={styles.legalBody}>Bocaue MDRRMO{'\n'}Bocaue Municipal Hall, Bocaue, Bulacan{'\n'}Telephone: +63 (44) 691-1830</Text>
+            </ScrollView>
+            <View style={styles.legalFooter}>
+              <TouchableOpacity style={styles.legalCloseBtn} activeOpacity={0.85} onPress={() => setShowTos(false)}>
+                <Text style={styles.legalCloseBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Privacy Policy Modal ── */}
+      <Modal visible={showPrivacy} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setShowPrivacy(false)}>
+        <View style={styles.legalOverlay}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setShowPrivacy(false)} />
+          <View style={styles.legalSheet}>
+            <View style={styles.legalHandleBar}><View style={styles.legalHandle} /></View>
+            <View style={styles.legalHeader}>
+              <Text style={styles.legalHeaderTitle}>Privacy Policy</Text>
+              <TouchableOpacity onPress={() => setShowPrivacy(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Ionicons name="close" size={22} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.legalScroll} contentContainerStyle={styles.legalContent} showsVerticalScrollIndicator={false}>
+              <Text style={styles.legalMeta}>Data Controller: Bocaue MDRRMO, LGU Bocaue, Bulacan{'\n'}Effective December 1, 2026 · Pursuant to RA 10173 (Data Privacy Act of 2012)</Text>
+
+              <Text style={styles.legalSectionTitle}>1. Information We Collect</Text>
+              <Text style={styles.legalBody}><Text style={styles.legalBold}>Account Information.</Text> Full name, mobile number, email address (optional), and password stored as a secure one-way hash. We never store your password in readable form.</Text>
+              <Text style={styles.legalBody}><Text style={styles.legalBold}>Location Data.</Text> Your GPS coordinates are captured when you submit an emergency report. With your permission, your location may be updated periodically while an active incident is ongoing.</Text>
+              <Text style={styles.legalBody}><Text style={styles.legalBold}>Emergency Report Data.</Text> Incident type, description, photos (if attached), time of submission, and report channel.</Text>
+              <Text style={styles.legalBody}><Text style={styles.legalBold}>Medical Profile (Optional).</Text> Blood type, known allergies, existing medical conditions, and emergency medications. This requires your separate, explicit consent, is encrypted at rest, and is used solely to assist responding medical personnel during an emergency.</Text>
+              <Text style={styles.legalBody}><Text style={styles.legalBold}>Emergency Contacts.</Text> Names and phone numbers you designate to be notified when you file a report.</Text>
+              <Text style={styles.legalBody}><Text style={styles.legalBold}>Device Information.</Text> Push notification tokens for real-time updates. This data is never used for advertising or profiling.</Text>
+
+              <Text style={styles.legalSectionTitle}>2. How We Use Your Information</Text>
+              <Text style={styles.legalBody}>Your information is used exclusively for:</Text>
+              <Text style={styles.legalBullet}>• Verifying your identity and securing your account</Text>
+              <Text style={styles.legalBullet}>• Transmitting your emergency report to MDRRMO dispatchers</Text>
+              <Text style={styles.legalBullet}>• Routing the nearest available responders to your location</Text>
+              <Text style={styles.legalBullet}>• Notifying your emergency contacts during an active incident</Text>
+              <Text style={styles.legalBullet}>• Sending you real-time status updates on your emergency report</Text>
+              <Text style={styles.legalBullet}>• Improving emergency response through aggregated, anonymized analytics</Text>
+
+              <Text style={styles.legalSectionTitle}>3. How We Share Your Information</Text>
+              <Text style={styles.legalBody}>Your data is shared only as necessary for emergency response:</Text>
+              <Text style={styles.legalBullet}>• MDRRMO Dispatchers and Supervisors — to receive, validate, and assign emergency responses</Text>
+              <Text style={styles.legalBullet}>• Assigned Responders — to navigate to your location and prepare appropriate assistance</Text>
+              <Text style={styles.legalBullet}>• Partner Hospitals — when medical transport or receiving coordination is required</Text>
+              <Text style={styles.legalBullet}>• Bureau of Fire Protection (BFP) — for fire and industrial emergencies requiring multi-agency coordination</Text>
+              <Text style={styles.legalBody}>We do not sell, rent, or disclose your personal information to commercial third parties.</Text>
+
+              <Text style={styles.legalSectionTitle}>4. Data Security</Text>
+              <Text style={styles.legalBody}>We protect your information through:</Text>
+              <Text style={styles.legalBullet}>• Encrypted transmission (TLS/HTTPS) for all data communications</Text>
+              <Text style={styles.legalBullet}>• Encrypted storage (AES-256) for sensitive medical data</Text>
+              <Text style={styles.legalBullet}>• Password hashing (bcrypt) — your password is never stored in readable form</Text>
+              <Text style={styles.legalBullet}>• Role-based access controls limiting data visibility to authorized personnel only</Text>
+              <Text style={styles.legalBullet}>• Immutable audit logs of all access to personal and medical information</Text>
+
+              <Text style={styles.legalSectionTitle}>5. Data Retention</Text>
+              <Text style={styles.legalBullet}>• Account data: Retained while active and for 1 year after account closure</Text>
+              <Text style={styles.legalBullet}>• Emergency records: Retained for 7 years per government record-keeping requirements</Text>
+              <Text style={styles.legalBullet}>• Medical profile: Deleted within 30 days of consent withdrawal</Text>
+              <Text style={styles.legalBullet}>• Location history: Retained for 1 year for incident review and audit purposes</Text>
+
+              <Text style={styles.legalSectionTitle}>6. Your Rights Under RA 10173</Text>
+              <Text style={styles.legalBody}>As a data subject, you have the right to:</Text>
+              <Text style={styles.legalBullet}>• Be informed about how your personal data is processed</Text>
+              <Text style={styles.legalBullet}>• Access your personal data held by AGAP</Text>
+              <Text style={styles.legalBullet}>• Correct inaccurate or incomplete personal data</Text>
+              <Text style={styles.legalBullet}>• Object to or withdraw consent for the processing of your data</Text>
+              <Text style={styles.legalBullet}>• Request erasure or blocking of data processed unlawfully</Text>
+              <Text style={styles.legalBullet}>• Lodge a complaint with the National Privacy Commission (NPC)</Text>
+              <Text style={styles.legalBody}>To exercise your rights, contact the MDRRMO Data Protection Officer at the contact details below.</Text>
+
+              <Text style={styles.legalSectionTitle}>7. Children's Privacy</Text>
+              <Text style={styles.legalBody}>AGAP may be used by individuals 15 years of age and older. We do not knowingly collect personal information from children under 15 without verified parental or guardian consent and authorization.</Text>
+
+              <Text style={styles.legalSectionTitle}>8. Changes to This Policy</Text>
+              <Text style={styles.legalBody}>We may update this Privacy Policy as required by law or changes to our operations. Material changes will be communicated through the application before taking effect.</Text>
+
+              <Text style={styles.legalSectionTitle}>9. Contact</Text>
+              <Text style={styles.legalBody}>Data Protection Officer{'\n'}Bocaue MDRRMO{'\n'}Bocaue Municipal Hall, Bocaue, Bulacan{'\n'}Telephone: +63 (44) 691-1830</Text>
+              <Text style={[styles.legalBody, { marginTop: 12 }]}>For privacy complaints, you may also contact:{'\n'}National Privacy Commission (NPC){'\n'}5th Floor, Delegation Building{'\n'}PICC Complex, Pasay City, 1307{'\n'}www.privacy.gov.ph</Text>
+            </ScrollView>
+            <View style={styles.legalFooter}>
+              <TouchableOpacity style={styles.legalCloseBtn} activeOpacity={0.85} onPress={() => setShowPrivacy(false)}>
+                <Text style={styles.legalCloseBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
+
+const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -1576,6 +1730,100 @@ const styles = StyleSheet.create({
   modalContinueText: {
     color: '#FFFFFF',
     fontSize: 14,
+    fontWeight: '700',
+  },
+
+  // ── Legal Document Modals (ToS + Privacy Policy) ──
+  legalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  legalSheet: {
+    height: SCREEN_HEIGHT * 0.9,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  legalHandleBar: {
+    alignItems: 'center',
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  legalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D1D5DB',
+  },
+  legalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  legalHeaderTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  legalScroll: {
+    flex: 1,
+  },
+  legalContent: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 24,
+  },
+  legalMeta: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    lineHeight: 18,
+    marginTop: 12,
+    marginBottom: 16,
+  },
+  legalSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111827',
+    marginTop: 20,
+    marginBottom: 6,
+  },
+  legalBody: {
+    fontSize: 13,
+    color: '#374151',
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+  legalBold: {
+    fontWeight: '600',
+    color: '#111827',
+  },
+  legalBullet: {
+    fontSize: 13,
+    color: '#374151',
+    lineHeight: 20,
+    marginBottom: 4,
+    paddingLeft: 4,
+  },
+  legalFooter: {
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  legalCloseBtn: {
+    backgroundColor: '#0D6053',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  legalCloseBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
   },
 });
