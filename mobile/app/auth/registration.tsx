@@ -806,7 +806,7 @@ export default function RegistrationScreen() {
                   placeholderTextColor="#9CA3AF"
                   keyboardType="phone-pad"
                   value={mobileNumber}
-                  onChangeText={setMobileNumber}
+                  onChangeText={(t) => setMobileNumber(t.replace(/\D/g, ''))}
                   onFocus={() => setFocusedField('mobile')}
                   onBlur={() => setFocusedField(null)}
                 />
