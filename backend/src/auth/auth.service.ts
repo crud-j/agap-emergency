@@ -1181,9 +1181,16 @@ export class AuthService {
     return typeof userAgent === 'string' ? userAgent : 'Unknown browser';
   }
 
-  /** OTPs and codes may only ever reach the log outside production. */
+  /**
+   * OTPs and codes reach the log in two cases:
+   *   1. NODE_ENV !== 'production' (local / staging)
+   *   2. SHOW_OTP_IN_LOGS=true is set explicitly (Railway debug, never enable in real prod)
+   */
   private devLog(message: string): void {
-    if (process.env['NODE_ENV'] !== 'production') this.logger.warn(message);
+    const show =
+      process.env['NODE_ENV'] !== 'production' ||
+      process.env['SHOW_OTP_IN_LOGS'] === 'true';
+    if (show) this.logger.warn(message);
   }
 
   /** Constant-time comparison of two hex SHA-256 digests. */
