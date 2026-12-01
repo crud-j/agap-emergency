@@ -48,7 +48,7 @@ const registerSchema = z.object({
   firstName:       z.string().min(1, 'Enter your first name.').max(100),
   middleName:      z.string().max(100).optional(),
   suffix:          z.string().max(10).optional(),
-  phoneNumber:     z.string().regex(/^(\+63|0)9\d{9}$/, 'Enter a valid Philippine mobile number.'),
+  phoneNumber:     z.string().regex(/^09\d{9}$/, 'Enter a valid PH number (e.g. 09171234567).'),
   email:           z.string().email('Enter a valid email address.').optional().or(z.literal('')),
   password:        z.string()
     .min(8, 'Use at least 8 characters.')
@@ -796,12 +796,10 @@ export default function RegistrationScreen() {
                   color={focusedField === 'mobile' ? '#0D6053' : '#9CA3AF'}
                   style={styles.inputIconLeft}
                 />
-                <Text style={styles.countryCodeText}>+63</Text>
-                <View style={styles.verticalDivider} />
                 <TextInput
                   testID="phone-input"
                   style={styles.textInput}
-                  placeholder="9XX XXX XXXX"
+                  placeholder="09XX XXX XXXX"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="phone-pad"
                   value={mobileNumber}
@@ -1335,18 +1333,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#111827',
     height: '100%',
-  },
-  countryCodeText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0D6053',
-    marginRight: 12,
-  },
-  verticalDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#E5E7EB',
-    marginRight: 12,
   },
   helperText: {
     fontSize: 12,
