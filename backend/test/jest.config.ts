@@ -13,6 +13,9 @@ const config: Config = {
   collectCoverageFrom: ['src/**/*.(t|j)s'],
   coverageDirectory: '../coverage',
   testEnvironment: 'node',
+  // 30 s per test: bcrypt, Tesseract OCR, Sharp image encoding, and NestJS module
+  // bootstrap all take >5 s under parallel load. The default 5 s causes false failures.
+  testTimeout: 30000,
   moduleNameMapper: {
     '^@agap/shared$': '<rootDir>/../shared/src/index.ts',
     '^@agap/shared/(.*)$': '<rootDir>/../shared/src/$1',
