@@ -192,6 +192,12 @@ export default function RegistrationScreen() {
   // ── Location / geo-fence handlers ──────────────────────────────────────────
 
   async function handleGeoFenceCheck() {
+    if (process.env.EXPO_PUBLIC_DEV_SKIP_GEO_FENCE === 'true') {
+      _sessionCoords = { latitude: 14.82, longitude: 120.93 };
+      setCapturedCoords({ latitude: 14.82, longitude: 120.93 });
+      setStep('id_choose');
+      return;
+    }
     setStep('requesting');
     let location: Location.LocationObject;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;

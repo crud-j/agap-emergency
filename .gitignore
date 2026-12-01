@@ -61,6 +61,7 @@ mobile/.expo/
 mobile/ios/Pods/
 mobile/android/.gradle/
 mobile/android/app/build/
+mobile/modules/agap-alarm/android/.gradle/
 
 .claude/
 # Agent / IDE skill dirs — contain symlinks that break EAS Build packaging on Windows
