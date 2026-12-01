@@ -25,5 +25,14 @@
   "engines": {
     "node": ">=22.13.0",
     "pnpm": ">=11.0.0"
+  },
+  "pnpm": {
+    "packageExtensions": {
+      "react-native-worklets@*": {
+        "dependencies": {
+          "@babel/traverse": "*"
+        }
+      }
+    }
   }
 }

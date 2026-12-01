@@ -26,6 +26,7 @@ import { useAccessibilityStore } from '../../src/stores/accessibility.store';
 import type { Language } from '../../src/stores/accessibility.store';
 import { useTranslations } from '../../src/hooks/useAccessibility';
 import { register, geoCheck, IdVerificationError } from '../../src/services/api/auth.api';
+import { NetworkError } from '../../src/services/api/http';
 import { useGuestReportEntry } from '../../src/hooks/useGuestReportEntry';
 import { DEFAULT_ID_DOCUMENT_TYPE, IdVerificationErrorCode, isCoordinateInBocaue, type IdDocumentType, type IdScanResponse } from '@agap/shared';
 import IdScanStep, { type IdStep } from '../../src/components/registration/IdScanStep';
@@ -71,16 +72,17 @@ function normalizePhoneForOtp(value: string): string {
 // ─── Registration step state machine ─────────────────────────────────────────
 
 type RegistrationStep =
-  | 'permission'   // initial: show rationale + "Allow" button
+  | 'permission'        // initial: show rationale + "Allow" button
   | 'permission_request' // OS permission dialog is in progress
-  | 'requesting'   // OS permission dialog in progress or GPS acquiring
-  | 'denied'       // permission permanently denied
-  | 'gps_error'    // GPS timeout / low-accuracy failure
-  | 'checking'     // server-side geo-fence API call in progress
-  | 'outside'      // geo-fence returned inside=false
-  | 'geo_error'    // geo-check API threw an error
-  | IdStep         // geo-fence passed → the ID: 'id_choose' | 'id_intro' | 'id_scanning' | 'id_retry'
-  | 'form';        // ID scanned → registration form with the name-match indicator
+  | 'requesting'        // GPS acquiring
+  | 'denied'            // permission permanently denied
+  | 'gps_error'         // GPS timeout / low-accuracy failure
+  | 'checking'          // server-side geo-fence API call in progress
+  | 'outside'           // geo-fence returned inside=false
+  | 'geo_error'         // geo-check API returned an unexpected server error
+  | 'network_error'     // geo-check API unreachable (no backend / no tunnel)
+  | IdStep              // geo-fence passed → the ID: 'id_choose' | 'id_intro' | 'id_scanning' | 'id_retry'
+  | 'form';             // ID scanned → registration form with the name-match indicator
 
 const ID_STEPS: readonly RegistrationStep[] = ['id_choose', 'id_intro', 'id_scanning', 'id_retry'];
 
@@ -112,6 +114,12 @@ function AgapLogo() {
   );
 }
 
+// ─── Session-level geo-fence cache ───────────────────────────────────────────
+// Survives component remounts (e.g. sign-in → back to create account) but is
+// cleared after a successful registration and lost when the app restarts.
+// Rule: only set when the user was confirmed INSIDE Bocaue; outside/error → null.
+let _sessionCoords: { latitude: number; longitude: number } | null = null;
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function RegistrationScreen() {
@@ -122,8 +130,9 @@ export default function RegistrationScreen() {
   const t = useTranslations();
 
   // ── Location state ──
-  const [step, setStep] = useState<RegistrationStep>('permission');
-  const [capturedCoords, setCapturedCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  // Skip the location screen if the user already passed the geo-fence this session.
+  const [step, setStep] = useState<RegistrationStep>(_sessionCoords ? 'id_choose' : 'permission');
+  const [capturedCoords, setCapturedCoords] = useState<{ latitude: number; longitude: number } | null>(_sessionCoords);
 
   // ── ID state (MOD-01, plan §3) ──
   /** Here rather than in the ID step, because that step unmounts on the form. Set on the chooser before it's used. */
@@ -216,11 +225,12 @@ export default function RegistrationScreen() {
         setStep('outside');
         return;
       }
+      _sessionCoords = { latitude, longitude };
       setCapturedCoords({ latitude, longitude });
       // Inside Bocaue → choose and scan an ID before the form (plan §3).
       setStep('id_choose');
-    } catch {
-      setStep('geo_error');
+    } catch (err) {
+      setStep(err instanceof NetworkError ? 'network_error' : 'geo_error');
     }
   }
 
@@ -290,6 +300,7 @@ export default function RegistrationScreen() {
         longitude:       capturedCoords?.longitude,
       });
       if (continuedToOtp.current) return;
+      _sessionCoords = null; // account created — next registration starts fresh
       setSubmittedPhone(phone);
       setIsLoading(false);
       setIsSuccess(true);
@@ -589,15 +600,45 @@ export default function RegistrationScreen() {
             </View>
           )}
 
-          {/* ── Geo-check API error ── */}
-          {step === 'geo_error' && (
+          {/* ── Backend unreachable ── */}
+          {step === 'network_error' && (
             <View style={styles.locationCard}>
               <View style={[styles.locationIconWrap, styles.locationIconError]}>
                 <Ionicons name="cloud-offline-outline" size={40} color="#EF4444" />
               </View>
-              <Text style={styles.locationHeading}>Unable to Verify Location</Text>
+              <Text style={styles.locationHeading}>Cannot Reach Server</Text>
               <Text style={styles.locationBody}>
-                We couldn't connect to our verification service. Please check your internet connection and try again.
+                Your internet connection is fine, but the AGAP server is not responding.
+                Please try again in a moment.
+              </Text>
+              <TouchableOpacity
+                style={styles.locationPrimaryBtn}
+                activeOpacity={0.85}
+                onPress={() => handleRequestPermission()}
+              >
+                <LinearGradient
+                  colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0)', '#0A5448']}
+                  locations={[0, 0.38, 1]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={styles.gradientOverlay}
+                >
+                  <Ionicons name="refresh-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <Text style={styles.solidButtonText}>Retry</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* ── Geo-check API error ── */}
+          {step === 'geo_error' && (
+            <View style={styles.locationCard}>
+              <View style={[styles.locationIconWrap, styles.locationIconError]}>
+                <Ionicons name="wifi-outline" size={40} color="#EF4444" />
+              </View>
+              <Text style={styles.locationHeading}>Verification Error</Text>
+              <Text style={styles.locationBody}>
+                The location verification service returned an unexpected error. Please try again.
               </Text>
               <TouchableOpacity
                 style={styles.locationPrimaryBtn}

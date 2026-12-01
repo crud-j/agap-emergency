@@ -13,7 +13,7 @@ import { Queue } from 'bullmq';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
-import { AuditAction, IdVerificationErrorCode, QUEUE_NAMES, composeFullName } from '@agap/shared';
+import { AuditAction, IdVerificationErrorCode, QUEUE_NAMES, composeFullName, isCoordinateInBocaue } from '@agap/shared';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import {
@@ -265,25 +265,39 @@ export class AuthService {
   }
 
   async checkGeoFence(lat: number, lng: number): Promise<GeoCheckResult> {
-    const rows = await this.prisma.$queryRaw<Array<{ inside: boolean }>>`
-      SELECT ST_Within(
-        ST_SetSRID(ST_Point(${lng}::float8, ${lat}::float8), 4326),
-        boundary
-      ) AS inside
-      FROM geo_regions
-      WHERE name = 'Bocaue' AND region_type = 'municipality'
-      LIMIT 1
-    `;
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ inside: boolean }>>`
+        SELECT ST_Within(
+          ST_SetSRID(ST_Point(${lng}::float8, ${lat}::float8), 4326),
+          boundary
+        ) AS inside
+        FROM geo_regions
+        WHERE name = 'Bocaue' AND region_type = 'municipality'
+        LIMIT 1
+      `;
 
-    const row = rows[0];
-    if (!row) {
-      throw new ServiceUnavailableException('Geo-fence boundary not configured');
+      if (rows[0]) {
+        const inside = rows[0].inside === true;
+        return {
+          inside,
+          barangay:     null,
+          municipality: inside ? 'Bocaue'  : null,
+          province:     inside ? 'Bulacan' : null,
+        };
+      }
+      // geo_regions not seeded — fall through to the shared polygon check below.
+      this.logger.warn('geo_regions has no Bocaue boundary row; falling back to shared polygon check');
+    } catch (err) {
+      // PostGIS not installed or query failed — fall through to the shared polygon check.
+      this.logger.warn(`PostGIS geo-check failed, falling back to shared polygon: ${(err as Error).message}`);
     }
 
-    const inside = row.inside === true;
+    // Fallback: the same bounding polygon the mobile client uses (isCoordinateInBocaue).
+    // Less precise than PostGIS but never breaks registration when the DB table is empty.
+    const inside = isCoordinateInBocaue(lat, lng);
     return {
       inside,
-      barangay:     inside ? null : null,
+      barangay:     null,
       municipality: inside ? 'Bocaue'  : null,
       province:     inside ? 'Bulacan' : null,
     };
