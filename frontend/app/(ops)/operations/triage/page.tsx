@@ -40,6 +40,27 @@ const PRIORITY_STRIP: Record<string, string> = {
 const DESKTOP_QUERY = '(min-width: 1024px)';
 const PANEL = 'rounded-2xl border border-agap-track/50 bg-white shadow-card';
 
+const PRIORITY_ICON_BG: Record<string, string> = {
+  CRITICAL: 'bg-red-100 text-red-600',
+  HIGH:     'bg-orange-100 text-orange-600',
+  MEDIUM:   'bg-amber-100 text-amber-700',
+  LOW:      'bg-emerald-100 text-emerald-600',
+};
+const PRIORITY_ICON_BG_SEL: Record<string, string> = {
+  CRITICAL: 'bg-red-500 text-white',
+  HIGH:     'bg-orange-500 text-white',
+  MEDIUM:   'bg-amber-500 text-white',
+  LOW:      'bg-agap-green text-white',
+};
+
+function ageClass(submittedAt: string): string {
+  const mins = (Date.now() - new Date(submittedAt).getTime()) / 60_000;
+  if (mins < 3)  return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200';
+  if (mins < 10) return 'bg-slate-100 text-slate-500';
+  if (mins < 30) return 'bg-amber-50 text-amber-700 ring-1 ring-amber-200';
+  return 'bg-red-50 text-red-700 ring-1 ring-red-200';
+}
+
 function coordsOf(i: IncidentListItem): [number, number] | null {
   const loc = i.incident_locations;
   if (loc?.latitude == null || loc?.longitude == null) return null;
@@ -199,6 +220,9 @@ function QueueRow({
   const Icon = categoryIcon(incident.category);
   const strip = PRIORITY_STRIP[incident.priority] ?? 'shadow-[inset_3px_0_0_0_#cbd5e1]';
   const notice = incident.barangay_notices?.[0];
+  const iconBg = selected
+    ? (PRIORITY_ICON_BG_SEL[incident.priority] ?? 'bg-agap-green text-white')
+    : (PRIORITY_ICON_BG[incident.priority] ?? 'bg-agap-greenSoft text-agap-green');
 
   return (
     <button
@@ -206,27 +230,32 @@ function QueueRow({
       onClick={onSelect}
       aria-pressed={selected}
       data-incident-id={incident.id}
-      className={`flex min-h-[76px] w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-agap-green/60 ${strip} ${
+      className={`flex min-h-[80px] w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-agap-green/60 ${strip} ${
         selected ? 'bg-agap-greenSoft/70' : 'hover:bg-agap-surface/60'
       }`}
     >
-      <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
-          selected ? 'bg-agap-green text-white' : 'bg-agap-greenSoft text-agap-green'
-        }`}
-      >
+      <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${iconBg}`}>
         <Icon size={17} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate font-mono text-[12px] font-bold text-agap-textMain">{incident.public_reference}</span>
-          <span className="shrink-0 text-xs text-slate-500 tabular-nums">{timeAgo(incident.submitted_at)}</span>
+        {/* Primary: what + where */}
+        <span className="flex items-start justify-between gap-2">
+          <span className="truncate text-[14px] font-bold leading-snug text-agap-textMain">
+            {titleCase(incident.category)}
+            {incident.incident_locations?.barangay && (
+              <span className="font-medium text-agap-textMid"> · {incident.incident_locations.barangay}</span>
+            )}
+          </span>
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${ageClass(incident.submitted_at)}`}>
+            {timeAgo(incident.submitted_at)}
+          </span>
         </span>
-        <span className="mt-0.5 block truncate text-[13px] font-medium text-agap-textMid">
-          {incident.incident_locations?.barangay ?? titleCase(incident.category)}
+        {/* Secondary: reference */}
+        <span className="mt-0.5 block font-mono text-[11px] font-medium text-agap-textSub">
+          {incident.public_reference}
         </span>
         {notice && (
-          <span className="block truncate text-xs text-slate-500">
+          <span className="mt-0.5 block truncate text-xs text-slate-500">
             Brgy {notice.barangay.name}
             {notice.is_approximate ? ' (approx.)' : ''}
           </span>
@@ -296,7 +325,7 @@ function TriageDetail({
         <div className="border-b border-agap-track/40 px-4 py-5 sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3.5">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-agap-greenSoft text-agap-green">
+              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${PRIORITY_ICON_BG[incident.priority] ?? 'bg-agap-greenSoft text-agap-green'}`}>
                 <Icon size={22} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -420,43 +449,44 @@ function TriageActions({
 
   return (
     // Stays reachable: pinned under the scrolling report on lg, and above the floating dock below lg.
-    <div className="sticky bottom-[5rem] z-10 rounded-b-2xl border-t border-agap-track/50 bg-white/95 px-4 py-3.5 backdrop-blur-sm sm:px-6 lg:static lg:bottom-auto">
+    <div className="sticky bottom-[5rem] z-10 rounded-b-2xl border-t border-agap-track/50 bg-white/95 px-4 py-4 backdrop-blur-sm sm:px-6 lg:static lg:bottom-auto">
       {err && (
         <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg bg-agap-dangerSoft px-3 py-2 text-sm text-agap-danger">
           <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
           {err.message ?? 'Action failed. Please try again.'}
         </p>
       )}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Triage action</p>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-          {canFalseAlert && (
-            <ConfirmButton
-              label="Flag false alert"
-              icon={<AlertTriangle size={15} aria-hidden="true" />}
-              confirmLabel="Confirm false alert"
-              hint="This closes the report as a false alert and removes it from the queue."
-              loading={falseAlert.isPending}
-              onConfirm={() => falseAlert.mutate({ id: incidentId }, { onSuccess: onResolved })}
-            />
-          )}
-          {advance && (
-            <Button
-              variant="primary"
-              size="md"
-              loading={update.isPending}
-              className="w-full sm:w-auto"
-              onClick={() =>
-                update.mutate(
-                  { id: incidentId, status: advance.to },
-                  { onSuccess: () => { if (advance.to === 'ASSESSED') onResolved(); } },
-                )
-              }
-            >
-              {advance.label}
-            </Button>
-          )}
-        </div>
+      <div className="flex items-center gap-2">
+        {canFalseAlert && (
+          <ConfirmButton
+            label="Flag false alert"
+            icon={<AlertTriangle size={15} aria-hidden="true" />}
+            confirmLabel="Confirm false alert"
+            hint="This closes the report as a false alert and removes it from the queue."
+            loading={falseAlert.isPending}
+            onConfirm={() => falseAlert.mutate({ id: incidentId }, { onSuccess: onResolved })}
+          />
+        )}
+        {advance ? (
+          <Button
+            variant="primary"
+            size="md"
+            loading={update.isPending}
+            className="h-11 flex-1 text-[14px] font-bold shadow-sm"
+            onClick={() =>
+              update.mutate(
+                { id: incidentId, status: advance.to },
+                { onSuccess: () => { if (advance.to === 'ASSESSED') onResolved(); } },
+              )
+            }
+          >
+            {advance.label}
+          </Button>
+        ) : (
+          <p className="flex-1 rounded-xl bg-agap-surface/70 px-3 py-2 text-sm text-agap-textMid">
+            Awaiting dispatch assignment.
+          </p>
+        )}
       </div>
     </div>
   );

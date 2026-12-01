@@ -119,7 +119,18 @@ export function IncidentDetailDrawer({ incidentId, open, onOpenChange }: Inciden
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent width="w-full sm:w-[520px]" className="border-l-0 bg-agap-pearl sm:border-l">
         <DrawerHeader className="border-b border-agap-track/70 bg-white px-4 py-4 shadow-sm sm:px-6 [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:justify-center">
-          <DrawerTitle className="text-lg font-bold tracking-tight">Incident detail</DrawerTitle>
+          <div className="min-w-0 flex-1">
+            <DrawerTitle className="text-[15px] font-bold tracking-tight leading-tight">
+              {incident && !isLoading ? titleCase(incident.category) : 'Incident detail'}
+            </DrawerTitle>
+            {incident && !isLoading && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[11px] font-medium text-agap-textSub">{incident.public_reference}</span>
+                <PriorityBadge priority={incident.priority} />
+                <StatusChip status={incident.status} />
+              </div>
+            )}
+          </div>
         </DrawerHeader>
 
         <DrawerBody className="bg-[#F4F7F6] px-4 py-4 sm:px-6 sm:py-5">
@@ -814,6 +825,7 @@ function PriorityRecommendation({
         </span>
       }
       tone={differs ? 'info' : 'plain'}
+      defaultOpen={differs}
     >
       {reasons.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-4 text-xs text-agap-textMid">
@@ -1808,15 +1820,16 @@ function Section({
 
 /** A section that starts folded, showing a one-line summary, for detail that is useful but not urgent. */
 function Collapsible({
-  icon: Icon, title, summary, tone = 'plain', children,
+  icon: Icon, title, summary, tone = 'plain', defaultOpen = false, children,
 }: {
   icon: typeof MapPin;
   title: ReactNode;
   summary?: string;
   tone?: 'plain' | 'info';
+  defaultOpen?: boolean;
   children: ReactNode;
 }): JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <div
       className={`rounded-2xl border bg-white shadow-sm ${
