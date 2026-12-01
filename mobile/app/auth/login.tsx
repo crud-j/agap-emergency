@@ -325,7 +325,7 @@ export default function LoginScreen() {
                     placeholderTextColor="#9CA3AF"
                     keyboardType="phone-pad"
                     value={mobileNumber}
-                    onChangeText={setMobileNumber}
+                    onChangeText={(t) => setMobileNumber(t.replace(/\D/g, ''))}
                     autoCapitalize="none"
                   />
                 </View>
