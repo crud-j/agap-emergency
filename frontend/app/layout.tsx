@@ -21,6 +21,10 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: 'AGAP Operations Center',
   description: 'AGAP Emergency Response and Incident Coordination Platform',
+  icons: {
+    icon: '/agap-solo-icon.png',
+    apple: '/agap-solo-icon.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }): ReactElement {
