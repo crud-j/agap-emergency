@@ -68,7 +68,7 @@ export default function ForgotPasswordScreen() {
                 placeholderTextColor="#9CA3AF"
                 keyboardType="phone-pad"
                 value={phone}
-                onChangeText={(v) => { setPhone(v); setError(''); }}
+                onChangeText={(v) => { setPhone(v.replace(/\D/g, '')); setError(''); }}
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setIsFocused(false)}
               />
