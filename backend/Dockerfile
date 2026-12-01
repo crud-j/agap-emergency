@@ -14,7 +14,7 @@ RUN corepack enable && corepack install
 
 # Development stage
 FROM base AS development
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml* .pnpmfile.cjs ./
 COPY backend/package.json ./backend/
 COPY shared/package.json ./shared/
 COPY pnpm-workspace.yaml ./
@@ -31,7 +31,7 @@ CMD ["pnpm", "start:dev"]
 
 # Build stage
 FROM base AS build
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml* .pnpmfile.cjs ./
 COPY backend/package.json ./backend/
 COPY shared/package.json ./shared/
 COPY pnpm-workspace.yaml ./
