@@ -133,10 +133,18 @@ export function IncidentDetailDrawer({ incidentId, open, onOpenChange }: Inciden
           </div>
         </DrawerHeader>
 
+        {/* Lifecycle progress — full-width strip, sits between the header controls and scrollable content */}
+        <div className="shrink-0 border-b border-agap-track/40 bg-white px-5 py-4">
+          {isLoading ? (
+            <Skeleton className="h-8 w-full rounded-xl" />
+          ) : incident && !isError ? (
+            <LifecycleTracker status={incident.status} />
+          ) : null}
+        </div>
+
         <DrawerBody className="bg-[#F4F7F6] px-4 py-4 sm:px-6 sm:py-5">
           {isLoading ? (
             <div className="space-y-4">
-              <Skeleton className="h-16 w-full" />
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-40 w-full" />
             </div>
@@ -148,8 +156,7 @@ export function IncidentDetailDrawer({ incidentId, open, onOpenChange }: Inciden
               action={<Button variant="secondary" size="sm" onClick={() => void refetch()}>Retry</Button>}
             />
           ) : (
-            // Keyed so the tab resets to Overview when another incident opens.
-            <IncidentDetailBody key={incident.id} incident={incident} />
+            <IncidentDetailBody key={incident.id} incident={incident} showSummary={false} />
           )}
         </DrawerBody>
 
@@ -161,17 +168,19 @@ export function IncidentDetailDrawer({ incidentId, open, onOpenChange }: Inciden
 
 // ─── Body ─────────────────────────────────────────────────────────────────────
 
-export function IncidentDetailBody({ incident }: { incident: IncidentDetail }): JSX.Element {
+export function IncidentDetailBody({ incident, showSummary = true }: { incident: IncidentDetail; showSummary?: boolean }): JSX.Element {
   const [tab, setTab] = useState('overview');
   const events = incident.incident_events ?? [];
   const barangayAttention = useBarangayAttention(incident.id);
 
   return (
     <div className="space-y-5">
-      <div className="space-y-4 rounded-2xl border border-agap-track/70 bg-white p-4 shadow-card">
-        <SummaryHeader incident={incident} />
-        <LifecycleTracker status={incident.status} />
-      </div>
+      {showSummary && (
+        <div className="space-y-4 rounded-2xl border border-agap-track/70 bg-white p-4 shadow-card">
+          <SummaryHeader incident={incident} />
+          <LifecycleTracker status={incident.status} />
+        </div>
+      )}
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="grid min-h-12 w-full grid-cols-4 gap-1 rounded-xl border border-agap-track/70 bg-white p-1.5 shadow-card">
@@ -326,7 +335,7 @@ function Overview({ incident, onOpenBarangay }: { incident: IncidentDetail; onOp
     <div className="space-y-5">
       {incident.description && (
         <p className="rounded-xl border-l-4 border-agap-green bg-agap-greenSoft/50 px-3 py-2 text-sm text-agap-textMain">
-          “{incident.description}”
+          {'"'}{incident.description}{'"'}
         </p>
       )}
 
@@ -1253,8 +1262,8 @@ export function StatusActionFooter({ incident }: { incident: IncidentDetail }): 
 
   return (
     <DrawerFooter className="flex-col items-stretch gap-2 border-t border-agap-track/70 bg-white px-4 py-3.5 shadow-[0_-8px_24px_rgba(15,28,45,0.06)] sm:px-6">
-      <p className="rounded-xl bg-agap-surface/70 px-3 py-2 text-sm leading-snug text-agap-textMid">
-        <span className="font-bold text-agap-textMain">Next: </span>{hint}
+      <p className="text-[13px] leading-snug text-agap-textMid">
+        <span className="font-semibold text-agap-textMain">Next: </span>{hint}
       </p>
       {update.isError && (
         <p role="alert" className="rounded-lg bg-agap-dangerSoft px-3 py-2 text-sm font-medium text-agap-danger">
